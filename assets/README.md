@@ -1,6 +1,6 @@
 # Studio artwork
 
-`lotus-water.png` is a new, standalone, people-free photographic-style asset used behind the studio and for the optional Lotus on water card artwork. It is not a flattened UI screenshot. It never replaces `mama.jpg`, which remains the official, unchanged assistant portrait.
+`lotus-water.png` is a new, standalone, people-free photographic-style asset used behind the studio and for the optional Lotus on water card artwork. It is not a flattened UI screenshot. It never replaces `mama.jpg`, the official assistant portrait (updated December 23, 2026 at Nelcea's request; the earlier portrait is in the Git history).
 
 Generated using the built-in image generation tool with this prompt:
 
