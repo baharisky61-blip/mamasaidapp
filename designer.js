@@ -605,23 +605,27 @@
   document.querySelectorAll('[data-open]').forEach(b => b.addEventListener('click', () => openDrawer(b.dataset.open, null, b)));
   $('search-form').addEventListener('submit', e => { e.preventDefault(); const q = $('site-search').value; if (q.trim()) openDrawer('search', q, $('site-search')); });
 
-  $('save-to-my-cards').addEventListener('click', async () => {
-    const user = await whoIsHere();
-    if (user.signedIn && user.member) {
-      const button = $('save-to-my-cards'); button.disabled = true; say('card-status', 'Saving to your account…');
-      try { await MamaAccount.saveCard({id: `${Date.now()}`, savedAt: Date.now(), draft: {...draft}}); say('card-status', 'Saved to My Cards. You can open it on any device.'); }
-      catch (e) { say('card-status', `Not saved. ${e.message}`); }
-      finally { button.disabled = false; }
-      return;
-    }
-    if (!db) { say('card-status', 'This browser is not saving cards. Download your card instead.'); return; }
+  // Saves the card, then opens My Cards so people can see it is really there.
+  async function keepCard() {
+    const tell = text => { say('card-status', text); say('save-card-status', text); };
+    const buttons = [$('save-to-my-cards'), $('phone-keep')], user = await whoIsHere();
+    const card = {id: `${Date.now()}`, savedAt: Date.now(), draft: {...draft}};
+    buttons.forEach(x => { x.disabled = true; }); tell('Saving your card…');
     try {
-      const all = await tx('saved', 'readonly', s => s.getAll());
-      if (all.length >= 30) { say('card-status', 'My Cards is full (30 cards). Delete one first.'); return; }
-      await tx('saved', 'readwrite', s => s.put({id: `${Date.now()}`, savedAt: Date.now(), draft: {...draft}}));
-      say('card-status', user.ready ? 'Saved on this device only.' : 'Saved to My Cards.');
-    } catch { say('card-status', 'Your card could not be saved. Please try again.'); }
-  });
+      if (user.signedIn && user.member) { await MamaAccount.saveCard(card); tell('Saved to My Cards. You can open it on any device.'); }
+      else {
+        if (!db) { tell('This browser is not saving cards. Download your card instead.'); return; }
+        const all = await tx('saved', 'readonly', s => s.getAll());
+        if (all.length >= 30) { tell('My Cards is full (30 cards). Delete one first.'); return; }
+        await tx('saved', 'readwrite', s => s.put(card)); tell(user.ready ? 'Saved on this device only.' : 'Saved to My Cards.');
+      }
+      if (phoneSave.open) { $('phone-save-video').pause(); phoneSave.close(); }
+      openDrawer('my-cards', null, $('save-to-my-cards'));
+    } catch (e) { tell(user.signedIn && e.message ? `Not saved. ${e.message}` : 'Your card could not be saved. Please try again.'); }
+    finally { buttons.forEach(x => { x.disabled = false; }); }
+  }
+  $('save-to-my-cards').addEventListener('click', keepCard);
+  $('phone-keep').addEventListener('click', keepCard);
 
   /* ---------- Zoom and Fit ---------- */
   function setZoom(on) { document.body.classList.toggle('zoomed', on); $('zoom-card').setAttribute('aria-pressed', String(on)); requestAnimationFrame(fitWords); }
