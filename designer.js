@@ -510,21 +510,41 @@
       return `Card Pictures (${cardPictures.length})`;
     },
     async 'my-cards'(body) {
-      if (!db) { body.innerHTML = '<p class="empty-note">This browser is not saving cards, so My Cards is empty.</p>'; return 'My Cards'; }
-      const cards = (await tx('saved', 'readonly', s => s.getAll())).sort((a, b) => b.savedAt - a.savedAt);
-      if (!cards.length) { body.innerHTML = '<p class="empty-note">No saved cards yet. Tap "Save to My Cards" under your card to keep it here.</p>'; return 'My Cards'; }
-      const list = document.createElement('ul'); list.className = 'drawer-list';
-      cards.forEach(saved => {
-        const li = item(`<div class="saved-card"><span class="thumb"></span><div><h3>${esc(saved.draft.title || 'A note for you')}</h3><small>Saved ${new Date(saved.savedAt).toLocaleDateString()}</small><div class="actions"><button type="button" class="primary">Open</button><button type="button" class="outline">Delete</button></div></div></div>`);
-        const thumb = li.querySelector('.thumb');
-        if (saved.draft.image) { const u = URL.createObjectURL(saved.draft.image); thumb.style.backgroundImage = `url("${u}")`; }
-        else thumb.style.backgroundImage = (styles.find(s => s.id === saved.draft.style) || styles[0]).bg;
-        const [open, remove] = li.querySelectorAll('button');
-        open.addEventListener('click', () => { draft = readStored(saved.draft) || fresh(); populate(); save(); closeDrawer(); say('card-status', `"${draft.title}" is open.`); });
-        remove.addEventListener('click', async () => { if (!confirm('Delete this saved card? This cannot be undone.')) return; await tx('saved', 'readwrite', s => s.delete(saved.id)); li.remove(); });
-        list.append(li);
-      });
-      body.replaceChildren(list);
+      const user = await whoIsHere();
+      const here = db ? (await tx('saved', 'readonly', s => s.getAll())).sort((a, b) => b.savedAt - a.savedAt) : [];
+      const parts = [], note = text => { const p = document.createElement('p'); p.className = 'empty-note'; p.textContent = text; parts.push(p); return p; };
+      const list = cards => { const ul = document.createElement('ul'); ul.className = 'drawer-list'; cards.forEach(c => ul.append(c)); parts.push(ul); };
+      if (!user.signedIn) {
+        if (user.ready) { const p = note('These cards are only on this device. '); const a = document.createElement('a'); a.href = 'signin.html'; a.textContent = 'Sign in to keep them in your account.'; p.append(a); }
+        if (!db) note('This browser is not saving cards, so My Cards is empty.');
+        else if (!here.length) note('No saved cards yet. Tap "Save to My Cards" under your card to keep it here.');
+        else list(here.map(c => savedItem(c, false)));
+        body.replaceChildren(...parts); return 'My Cards';
+      }
+      // Cards made on this device before signing in. Always ask, because the device may be shared.
+      if (here.length && user.member) {
+        const p = note(`${here.length === 1 ? '1 card is' : `${here.length} cards are`} saved on this device only. If ${here.length === 1 ? "it's" : "they're"} yours, add ${here.length === 1 ? 'it' : 'them'} to your account so you can open ${here.length === 1 ? 'it' : 'them'} anywhere.`);
+        const add = document.createElement('button'); add.type = 'button'; add.className = 'primary'; add.id = 'add-device-cards'; add.textContent = here.length === 1 ? 'Add This Card' : 'Add These Cards';
+        const status = document.createElement('p'); status.className = 'status'; status.setAttribute('role', 'status');
+        add.addEventListener('click', async () => {
+          add.disabled = true; let done = 0, trouble = '';
+          for (const card of [...here].reverse()) {
+            status.textContent = `Adding ${done + 1} of ${here.length}…`;
+            try { await MamaAccount.saveCard(card); done++; } catch (e) { trouble = e.message; if (e.status !== 413 && e.status !== 415) break; }
+          }
+          // Take a card off this device only after the account shows it is safely there.
+          try { const safe = new Set((await MamaAccount.cards()).map(c => c.id)); for (const card of here) if (safe.has(card.id)) await tx('saved', 'readwrite', s => s.delete(card.id)); } catch {}
+          if (trouble) { add.disabled = false; status.textContent = `${done} of ${here.length} added. ${trouble} The rest are still safe on this device.`; }
+          else { const title = await views['my-cards'](body); $('drawer-title').textContent = title; }
+        });
+        parts.push(add, status);
+      }
+      try {
+        const cards = await MamaAccount.cards();
+        if (cards.length) list(cards.map(c => savedItem(c, true)));
+        else note(here.length ? 'No cards in your account yet.' : 'No saved cards yet. Tap "Save to My Cards" under your card to keep it here.');
+      } catch (e) { note(e.message); }
+      body.replaceChildren(...parts);
       return 'My Cards';
     },
     async search(body, query) {
@@ -541,6 +561,34 @@
       return `Search: "${query.trim()}"`;
     }
   };
+  // Who is signed in right now. If sign-in is off or unreachable, cards stay on this device like always.
+  const whoIsHere = () => window.MamaAccount ? MamaAccount.ready : Promise.resolve({ready:false});
+  function savedItem(saved, account) {
+    const li = item(`<div class="saved-card"><span class="thumb"></span><div><h3>${esc(String(saved.draft.title || 'A note for you'))}</h3><small>Saved ${new Date(saved.savedAt).toLocaleDateString()}</small><div class="actions"><button type="button" class="primary">Open</button><button type="button" class="outline">Delete</button></div></div></div>`);
+    const thumb = li.querySelector('.thumb'), [open, remove] = li.querySelectorAll('button');
+    const picture = blob => { thumb.style.backgroundImage = `url("${URL.createObjectURL(blob)}")`; };
+    thumb.style.backgroundImage = (styles.find(s => s.id === saved.draft.style) || styles[0]).bg;
+    let image = null;
+    if (account && saved.image) { image = MamaAccount.part(saved.id, 'image'); image.then(picture).catch(() => {}); }
+    else if (!account && saved.draft.image) picture(saved.draft.image);
+    open.addEventListener('click', async () => {
+      open.disabled = true;
+      try {
+        const full = {...saved.draft};
+        if (account && saved.image) full.image = await image.catch(() => MamaAccount.part(saved.id, 'image'));
+        if (account && saved.sound) full.sound = await MamaAccount.part(saved.id, 'sound');
+        draft = readStored(full) || fresh(); populate(); save(); closeDrawer(); say('card-status', `"${draft.title}" is open.`);
+      } catch { say('card-status', 'This card could not be opened. Please try again.'); open.textContent = 'Try Again'; }
+      finally { open.disabled = false; }
+    });
+    remove.addEventListener('click', async () => {
+      if (!confirm('Delete this saved card? This cannot be undone.')) return;
+      remove.disabled = true;
+      try { if (account) await MamaAccount.deleteCard(saved.id); else await tx('saved', 'readwrite', s => s.delete(saved.id)); li.remove(); }
+      catch { remove.disabled = false; remove.textContent = 'Try Again'; }
+    });
+    return li;
+  }
   let lastOpener = null;
   async function openDrawer(name, arg, opener) {
     lastOpener = opener || document.activeElement;
@@ -558,12 +606,20 @@
   $('search-form').addEventListener('submit', e => { e.preventDefault(); const q = $('site-search').value; if (q.trim()) openDrawer('search', q, $('site-search')); });
 
   $('save-to-my-cards').addEventListener('click', async () => {
+    const user = await whoIsHere();
+    if (user.signedIn && user.member) {
+      const button = $('save-to-my-cards'); button.disabled = true; say('card-status', 'Saving to your account…');
+      try { await MamaAccount.saveCard({id: `${Date.now()}`, savedAt: Date.now(), draft: {...draft}}); say('card-status', 'Saved to My Cards. You can open it on any device.'); }
+      catch (e) { say('card-status', `Not saved. ${e.message}`); }
+      finally { button.disabled = false; }
+      return;
+    }
     if (!db) { say('card-status', 'This browser is not saving cards. Download your card instead.'); return; }
     try {
       const all = await tx('saved', 'readonly', s => s.getAll());
       if (all.length >= 30) { say('card-status', 'My Cards is full (30 cards). Delete one first.'); return; }
       await tx('saved', 'readwrite', s => s.put({id: `${Date.now()}`, savedAt: Date.now(), draft: {...draft}}));
-      say('card-status', 'Saved to My Cards.');
+      say('card-status', user.ready ? 'Saved on this device only.' : 'Saved to My Cards.');
     } catch { say('card-status', 'Your card could not be saved. Please try again.'); }
   });
 
@@ -702,6 +758,8 @@
     if (restored) { draft = restored; populate(); }
     else { populate(); await usePicture(0, true); } // First visit: the lotus grandma, like the design picture.
     document.fonts.ready.then(fitWords);
+    // Fresh from signing in: show the saved cards right away.
+    if (new URLSearchParams(location.search).get('cards') === '1') { history.replaceState(null, '', 'designer.html'); openDrawer('my-cards', null, document.querySelector('[data-open="my-cards"]')); }
   })();
 
   /* ---------- Video card: the card picture plus the card's sound (and Mama's voice if she already read it) ---------- */

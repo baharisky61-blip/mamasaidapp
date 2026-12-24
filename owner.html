@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>My Members | Mama Said</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="studio-palette.css"><link rel="stylesheet" href="account.css">
+<script src="account.js"></script>
+</head>
+<body>
+<header class="bar"><div><a href="index.html" class="logo">Mama Said</a><nav aria-label="Main menu"><a href="designer.html">Make a Card</a><a href="mailto:hello@mamasaidapp.com?subject=Mama%20Said%20help">Help</a></nav></div></header>
+<main class="wide">
+  <h1>My Members</h1>
+  <p id="note">One moment…</p>
+  <ul class="counts" id="counts" hidden></ul>
+  <div class="table" id="box" hidden tabindex="0" role="region" aria-label="Members"><table><thead><tr><th>Email</th><th>Plan</th><th>Next date</th><th>First signed in</th><th>Last signed in</th></tr></thead><tbody id="rows"></tbody></table></div>
+  <p class="small" id="foot" hidden>This shows people who have signed in at least once. Everyone who has paid is in Stripe. Cards are private and never shown here.</p>
+</main>
+<script>
+(async function () {
+  const $ = id => document.getElementById(id), A = window.MamaAccount;
+  const day = t => t ? new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : '–';
+  const names = { owner: 'Owner', trialing: 'Free week', active: 'Paying', past_due: 'Payment problem', ended: 'Ended', none: 'Not joined yet' };
+  try {
+    const u = await A.ready;
+    if (!u.admin) { $('note').innerHTML = 'This page is for the owner. <a href="signin.html">Sign in</a>'; return; }
+    const { members } = await A.members();
+    const count = s => members.filter(m => m.status === s).length;
+    [['Paying', count('active')], ['Free week', count('trialing')], ['Payment problem', count('past_due')], ['Ended', count('ended')]].forEach(([n, c]) => { const li = document.createElement('li'), b = document.createElement('b'); b.textContent = c; li.append(b, n); $('counts').append(li); });
+    members.forEach(m => { const tr = document.createElement('tr'); [m.email, (names[m.status] || m.status) + (m.ending ? ' (leaving)' : ''), day(m.until), day(m.joined), day(m.lastSeen)].forEach(t => { const td = document.createElement('td'); td.textContent = t; tr.append(td); }); $('rows').append(tr); });
+    $('note').hidden = true; $('counts').hidden = $('box').hidden = $('foot').hidden = false;
+  } catch (e) { $('note').textContent = e.message; }
+})();
+</script>
+</body></html>

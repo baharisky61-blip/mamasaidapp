@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Sign In | Mama Said</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="studio-palette.css"><link rel="stylesheet" href="account.css">
+<script src="account.js"></script>
+</head>
+<body>
+<header class="bar"><div><a href="index.html" class="logo">Mama Said</a><nav aria-label="Main menu"><a href="designer.html">Make a Card</a><a href="mailto:hello@mamasaidapp.com?subject=Mama%20Said%20help">Help</a></nav></div></header>
+<main>
+  <img class="face" src="mama.jpg" alt="Mama, smiling">
+  <section id="s-wait"><p class="lead">One moment, baby…</p></section>
+
+  <section id="s-off" hidden><h1>Almost ready</h1><p class="lead">Sign-in isn't open yet. You can still make a card.</p><a class="btn" href="designer.html">Make a Card</a></section>
+
+  <form id="s-email" hidden novalidate>
+    <h1>Come on in, baby</h1>
+    <p class="lead">Type your email and we'll send you a code. No password to remember.</p>
+    <label for="email">Your email</label>
+    <input id="email" type="email" autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false" maxlength="254">
+    <button class="btn">Email Me a Code</button>
+    <div class="new"><p style="margin:0">New here? Start your free 7 days first, then sign in with the same email.</p>
+    <a class="btn light" href="https://buy.stripe.com/4gM4gz3CJ29d2mV9qxgbm0h">Start My Free Week</a></div>
+  </form>
+
+  <form id="s-code" hidden novalidate>
+    <h1>Check your email</h1>
+    <p class="lead">We sent a 6-number code to <strong id="sent-to" style="overflow-wrap:anywhere"></strong>. It works for 10 minutes.</p>
+    <label for="code">Your code</label>
+    <input id="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="9">
+    <button class="btn">Sign In</button>
+    <div class="links"><button type="button" class="text" id="again">Send a new code</button><button type="button" class="text" id="other">Use a different email</button></div>
+    <p class="small">Don't see it? Look in your spam or junk folder.</p>
+  </form>
+
+  <section id="s-in" hidden>
+    <h1 id="hello">You're signed in</h1>
+    <div class="plan"><p class="what" id="what"></p><p id="detail"></p><p class="small" id="who"></p></div>
+    <a class="btn" id="go-cards" href="designer.html?cards=1">Open My Cards</a>
+    <a class="btn" id="go-join" href="https://buy.stripe.com/4gM4gz3CJ29d2mV9qxgbm0h" hidden>Start My Free Week</a>
+    <button type="button" class="btn light" id="check" hidden>I Signed Up. Check Again</button>
+    <a class="btn light" id="go-owner" href="owner.html" hidden>See My Members</a>
+    <button type="button" class="btn light" id="out">Sign Out</button>
+    <p class="small">Signing out clears the card you're working on from this device. Cards saved in My Cards stay in your account.</p>
+  </section>
+  <p class="msg" id="msg" role="status" aria-live="polite"></p>
+</main>
+<script>
+(function () {
+  const $ = id => document.getElementById(id), A = window.MamaAccount; let email = '';
+  const say = (t, ok) => { $('msg').textContent = t || ''; $('msg').classList.toggle('ok', !!ok); };
+  function screen(id) { ['s-wait','s-off','s-email','s-code','s-in'].forEach(s => $(s).hidden = s !== id); say(''); const f = $(id).querySelector('input'); if (f) f.focus(); }
+  const day = t => new Date(t).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' });
+  function account(u) {
+    const W = {
+      owner: ['Owner', "This is your place, so you're always let in."],
+      trialing: ['Free week', u.until ? (u.ending ? `Your free week ends ${day(u.until)}. You won't be charged.` : `Your free week runs until ${day(u.until)}. Then your membership begins.`) : ''],
+      active: ['Member', u.until ? (u.ending ? `Your membership ends ${day(u.until)}.` : `Your next payment is ${day(u.until)}.`) : ''],
+      past_due: ['Member', "Your last payment didn't go through. Check your email for a note from Stripe."],
+      ended: ['Your membership has ended', 'Your saved cards are still here. Join again to save new ones and hear Mama.'],
+      none: ['No membership yet', 'Start your free week with this same email address, then come back and tap "Check Again."']
+    }[u.status] || ['Member', ''];
+    $('what').textContent = W[0]; $('detail').textContent = W[1]; $('who').textContent = `Signed in as ${u.email}`;
+    $('go-join').hidden = $('check').hidden = u.member; $('go-cards').hidden = u.status === 'none'; $('go-owner').hidden = !u.admin;
+    A.show(u); screen('s-in');
+  }
+  async function busy(form, work) { const b = form.querySelectorAll('button'); b.forEach(x => x.disabled = true); try { await work(); } catch (e) { say(e.message); } finally { b.forEach(x => x.disabled = false); } }
+  async function send() { await A.sendCode(email); $('sent-to').textContent = email; $('code').value = ''; screen('s-code'); }
+  $('s-email').addEventListener('submit', e => { e.preventDefault(); email = $('email').value.trim(); if (!/^\S+@\S+\.\S+$/.test(email)) { say('Please type your whole email address.'); $('email').focus(); return; } busy(e.target, send); });
+  $('s-code').addEventListener('submit', e => { e.preventDefault(); const code = $('code').value.replace(/\D/g, ''); if (code.length !== 6) { say('The code has 6 numbers.'); $('code').focus(); return; }
+    busy(e.target, async () => { await A.verify(email, code); const u = await A.me(true); if (u.member && !u.admin) location.href = 'designer.html?cards=1'; else account(u); }); });
+  $('again').addEventListener('click', () => busy($('s-code'), async () => { await send(); say('We sent a new code. Use the newest one.', true); }));
+  $('other').addEventListener('click', () => screen('s-email'));
+  $('check').addEventListener('click', () => busy($('s-in'), async () => { const u = await A.me(true); account(u); if (!u.member) say("We don't see it yet. Give it a minute, and make sure you used this same email."); }));
+  $('out').addEventListener('click', () => busy($('s-in'), async () => { await A.signOut(); await forgetDraft(); A.show({ ready: true }); screen('s-email'); say("You're signed out.", true); }));
+  // The card being worked on lives on this device, so clear it before somebody else sits down.
+  const forgetDraft = () => new Promise(done => { const r = indexedDB.open('mama-said-card-designer'); setTimeout(done, 1500); r.onerror = done; r.onsuccess = () => { try { const t = r.result.transaction('drafts', 'readwrite'); t.objectStore('drafts').delete('current'); t.oncomplete = t.onabort = () => { r.result.close(); done(); }; } catch { r.result.close(); if (!r.result.version || !r.result.objectStoreNames.length) indexedDB.deleteDatabase('mama-said-card-designer'); done(); } }; });
+  A.ready.then(u => !u.ready ? screen('s-off') : u.signedIn ? account(u) : screen('s-email'));
+})();
+</script>
+</body></html>
