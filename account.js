@@ -12,13 +12,16 @@
   const ready = me().catch(() => ({ ready: false }));
   function show(user) {
     document.querySelectorAll('[data-account]').forEach(a => { a.hidden = !user.ready; a.textContent = user.signedIn ? 'My Account' : 'Sign In'; });
+    // Members already joined, so the home page stops asking them to.
+    if (user.signedIn && user.member) document.querySelectorAll('[data-join]').forEach(a => { a.removeAttribute('data-founder'); a.href = 'designer.html?cards=1'; a.textContent = user.status === 'trialing' ? "You're on your free week. Open My Cards" : "You're a member. Open My Cards"; });
+    document.querySelectorAll('[data-just-joined]').forEach(a => { a.hidden = !user.ready || !!user.signedIn; });
   }
   ready.then(user => document.readyState === 'loading' ? addEventListener('DOMContentLoaded', () => show(user)) : show(user));
 
   // Founder buttons add the founder price by themselves. When the 50 spots are gone, they go back to the regular price.
   addEventListener('DOMContentLoaded', () => {
     const links = document.querySelectorAll('a[data-founder]');
-    if (links.length) ask('/api/founders').then(d => { if (d.left <= 0) links.forEach(a => { a.href = a.href.split('?')[0]; }); }).catch(() => {});
+    if (links.length) ask('/api/founders').then(d => { if (d.left <= 0) document.querySelectorAll('a[data-founder]').forEach(a => { a.href = a.href.split('?')[0]; }); }).catch(() => {});
   });
 
   /* Cards kept in the account */
