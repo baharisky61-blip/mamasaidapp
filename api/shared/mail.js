@@ -3,7 +3,7 @@ const sent = [];
 async function sendCode(to, code) {
   if (process.env.ACS_CONNECTION === 'memory') { sent.push({ to, code }); return; }
   const { EmailClient } = require('@azure/communication-email');
-  const client = new EmailClient(process.env.ACS_CONNECTION);
+  const client = new EmailClient(process.env.ACS_CONNECTION, { retryOptions: { maxRetries: 1, maxRetryDelayInMs: 3000 } });
   const spaced = `${code.slice(0, 3)} ${code.slice(3)}`;
   await client.beginSend({
     senderAddress: process.env.MAIL_FROM,

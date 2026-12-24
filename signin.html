@@ -30,12 +30,13 @@
 
   <form id="s-code" hidden novalidate>
     <h1>Check your email</h1>
-    <p class="lead">We sent a 6-number code to <strong id="sent-to" style="overflow-wrap:anywhere"></strong>. It works for 10 minutes.</p>
+    <p class="lead" style="margin-bottom:10px">We sent a 6-number code to</p>
+    <p class="sent"><strong id="sent-to"></strong><button type="button" class="text" id="other">Not right? Fix it</button></p>
     <label for="code">Your code</label>
     <input id="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="9">
     <button class="btn">Sign In</button>
-    <div class="links"><button type="button" class="text" id="again">Send a new code</button><button type="button" class="text" id="other">Use a different email</button></div>
-    <p class="small">Don't see it? Look in your spam or junk folder.</p>
+    <div class="links"><button type="button" class="text" id="again">Send a new code</button></div>
+    <p class="small">The code works for 10 minutes. Don't see it? Look in your spam or junk folder, and check that your email is spelled right above.</p>
   </form>
 
   <section id="s-in" hidden>
@@ -73,13 +74,15 @@
   async function send() { await A.sendCode(email); $('sent-to').textContent = email; $('code').value = ''; screen('s-code'); }
   $('s-email').addEventListener('submit', e => { e.preventDefault(); email = $('email').value.trim(); if (!/^\S+@\S+\.\S+$/.test(email)) { say('Please type your whole email address.'); $('email').focus(); return; } busy(e.target, send); });
   $('s-code').addEventListener('submit', e => { e.preventDefault(); const code = $('code').value.replace(/\D/g, ''); if (code.length !== 6) { say('The code has 6 numbers.'); $('code').focus(); return; }
-    busy(e.target, async () => { await A.verify(email, code); const u = await A.me(true); if (u.member && !u.admin) location.href = 'designer.html?cards=1'; else account(u); }); });
+    busy(e.target, async () => { await A.verify(email, code); try { localStorage.setItem('mama-email', email); } catch {} const u = await A.me(true); if (u.member && !u.admin) location.href = 'designer.html?cards=1'; else account(u); }); });
   $('again').addEventListener('click', () => busy($('s-code'), async () => { await send(); say('We sent a new code. Use the newest one.', true); }));
-  $('other').addEventListener('click', () => screen('s-email'));
+  $('other').addEventListener('click', () => { screen('s-email'); $('email').value = email; });
   $('check').addEventListener('click', () => busy($('s-in'), async () => { const u = await A.me(true); account(u); if (!u.member) say("We don't see it yet. Give it a minute, and make sure you used this same email."); }));
   $('out').addEventListener('click', () => busy($('s-in'), async () => { await A.signOut(); try { sessionStorage.removeItem('mama-last-words'); } catch {} await forgetDraft(); A.show({ ready: true }); screen('s-email'); say("You're signed out.", true); }));
   // The card being worked on lives on this device, so clear it before somebody else sits down.
   const forgetDraft = () => new Promise(done => { const r = indexedDB.open('mama-said-card-designer'); setTimeout(done, 1500); r.onerror = done; r.onsuccess = () => { try { const t = r.result.transaction('drafts', 'readwrite'); t.objectStore('drafts').delete('current'); t.oncomplete = t.onabort = () => { r.result.close(); done(); }; } catch { r.result.close(); if (!r.result.version || !r.result.objectStoreNames.length) indexedDB.deleteDatabase('mama-said-card-designer'); done(); } }; });
+  // Remember the email that worked on this device, so nobody has to type it again.
+  try { $('email').value = localStorage.getItem('mama-email') || ''; } catch {}
   A.ready.then(u => !u.ready ? screen('s-off') : u.signedIn ? account(u) : screen('s-email'));
 })();
 </script>
