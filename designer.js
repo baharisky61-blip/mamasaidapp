@@ -139,6 +139,17 @@
     }, 250);
   }
 
+  // Pressing Back or Home right after typing must not lose anything. The words are kept the instant the page closes.
+  const LAST_WORDS = 'mama-last-words', wordFields = ['title', 'message', 'closing', 'signName'];
+  window.addEventListener('pagehide', () => { try { sessionStorage.setItem(LAST_WORDS, JSON.stringify(wordFields.map(f => draft[f] || ''))); } catch {} });
+  function lastWords(d) {
+    try {
+      const kept = JSON.parse(sessionStorage.getItem(LAST_WORDS)); sessionStorage.removeItem(LAST_WORDS);
+      if (d && Array.isArray(kept)) { wordFields.forEach((f, i) => { if (typeof kept[i] === 'string') d[f] = kept[i]; }); d = readStored(d) || d; }
+    } catch {}
+    return d;
+  }
+
   /* ---------- Drawing the card ---------- */
   let imageURL = null, soundURL = null;
   function splitTitle(title) {
@@ -544,6 +555,9 @@
         if (cards.length) list(cards.map(c => savedItem(c, true)));
         else note(here.length ? 'No cards in your account yet.' : 'No saved cards yet. Tap "Save to My Cards" under your card to keep it here.');
       } catch (e) { note(e.message); }
+      if (!parts.some(p => p.tagName === 'UL')) {
+        const go = document.createElement('button'); go.type = 'button'; go.className = 'primary'; go.textContent = 'Make a Card'; go.addEventListener('click', closeDrawer); parts.push(go);
+      }
       const who = note(`Signed in as ${user.email}. `), out = document.createElement('a'); out.href = 'signin.html'; out.textContent = 'Account / Sign Out'; who.append(out);
       body.replaceChildren(...parts);
       return 'My Cards';
@@ -760,11 +774,19 @@
     let restored = null;
     try { db = await openDatabase(); restored = readStored(await tx('drafts', 'readonly', s => s.get('current'))); }
     catch { db = null; say('save-status', 'This browser is not saving drafts. Your card stays on this page.'); }
-    if (restored) { draft = restored; populate(); }
+    restored = lastWords(restored);
+    if (restored) { draft = restored; populate(); save(); }
     else { populate(); await usePicture(0, true); } // First visit: the lotus grandma, like the design picture.
     document.fonts.ready.then(fitWords);
-    // Fresh from signing in: show the saved cards right away.
-    if (new URLSearchParams(location.search).get('cards') === '1') { history.replaceState(null, '', 'designer.html'); openDrawer('my-cards', null, document.querySelector('[data-open="my-cards"]')); }
+    // Fresh from signing in: show the saved cards, but only if there are some. "Open My Cards" always shows them.
+    const cards = new URLSearchParams(location.search).get('cards');
+    if (cards) {
+      history.replaceState(null, '', 'designer.html');
+      let any = cards === 'show';
+      if (!any) try { any = (db && (await tx('saved', 'readonly', s => s.count())) > 0) || (await MamaAccount.cards()).length > 0; } catch {}
+      if (any) openDrawer('my-cards', null, document.querySelector('[data-open="my-cards"]'));
+      else say('card-status', "You're signed in. Let's make your first card.");
+    }
   })();
 
   /* ---------- Video card: the card picture plus the card's sound (and Mama's voice if she already read it) ---------- */

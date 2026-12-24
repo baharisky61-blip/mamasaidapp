@@ -13,7 +13,7 @@
   function show(user) {
     document.querySelectorAll('[data-account]').forEach(a => { a.hidden = !user.ready; a.textContent = user.signedIn ? 'Account / Sign Out' : 'Sign In'; });
     // Members already joined, so the home page stops asking them to.
-    if (user.signedIn && user.member) document.querySelectorAll('[data-join]').forEach(a => { a.removeAttribute('data-founder'); a.href = 'designer.html?cards=1'; a.textContent = user.status === 'trialing' ? "You're on your free week. Open My Cards" : "You're a member. Open My Cards"; });
+    if (user.signedIn && user.member) document.querySelectorAll('[data-join]').forEach(a => { a.removeAttribute('data-founder'); a.href = 'designer.html'; a.textContent = user.status === 'trialing' ? "You're on your free week. Make a Card" : "You're a member. Make a Card"; });
     document.querySelectorAll('[data-just-joined]').forEach(a => { a.hidden = !user.ready || !!user.signedIn; });
   }
   ready.then(user => document.readyState === 'loading' ? addEventListener('DOMContentLoaded', () => show(user)) : show(user));

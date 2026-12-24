@@ -41,7 +41,7 @@
   <section id="s-in" hidden>
     <h1 id="hello">You're signed in</h1>
     <div class="plan"><p class="what" id="what"></p><p id="detail"></p><p class="small" id="who"></p></div>
-    <a class="btn" id="go-cards" href="designer.html?cards=1">Open My Cards</a>
+    <a class="btn" id="go-cards" href="designer.html?cards=show">Open My Cards</a>
     <a class="btn" id="go-join" data-founder href="https://buy.stripe.com/4gM4gz3CJ29d2mV9qxgbm0h?prefilled_promo_code=FOUNDER" hidden>Start My Free Week</a>
     <button type="button" class="btn light" id="check" hidden>I Signed Up. Check Again</button>
     <a class="btn light" id="go-owner" href="owner.html" hidden>See My Members</a>
@@ -77,7 +77,7 @@
   $('again').addEventListener('click', () => busy($('s-code'), async () => { await send(); say('We sent a new code. Use the newest one.', true); }));
   $('other').addEventListener('click', () => screen('s-email'));
   $('check').addEventListener('click', () => busy($('s-in'), async () => { const u = await A.me(true); account(u); if (!u.member) say("We don't see it yet. Give it a minute, and make sure you used this same email."); }));
-  $('out').addEventListener('click', () => busy($('s-in'), async () => { await A.signOut(); await forgetDraft(); A.show({ ready: true }); screen('s-email'); say("You're signed out.", true); }));
+  $('out').addEventListener('click', () => busy($('s-in'), async () => { await A.signOut(); try { sessionStorage.removeItem('mama-last-words'); } catch {} await forgetDraft(); A.show({ ready: true }); screen('s-email'); say("You're signed out.", true); }));
   // The card being worked on lives on this device, so clear it before somebody else sits down.
   const forgetDraft = () => new Promise(done => { const r = indexedDB.open('mama-said-card-designer'); setTimeout(done, 1500); r.onerror = done; r.onsuccess = () => { try { const t = r.result.transaction('drafts', 'readwrite'); t.objectStore('drafts').delete('current'); t.oncomplete = t.onabort = () => { r.result.close(); done(); }; } catch { r.result.close(); if (!r.result.version || !r.result.objectStoreNames.length) indexedDB.deleteDatabase('mama-said-card-designer'); done(); } }; });
   A.ready.then(u => !u.ready ? screen('s-off') : u.signedIn ? account(u) : screen('s-email'));
