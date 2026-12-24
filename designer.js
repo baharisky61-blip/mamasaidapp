@@ -544,6 +544,7 @@
         if (cards.length) list(cards.map(c => savedItem(c, true)));
         else note(here.length ? 'No cards in your account yet.' : 'No saved cards yet. Tap "Save to My Cards" under your card to keep it here.');
       } catch (e) { note(e.message); }
+      const who = note(`Signed in as ${user.email}. `), out = document.createElement('a'); out.href = 'signin.html'; out.textContent = 'Account / Sign Out'; who.append(out);
       body.replaceChildren(...parts);
       return 'My Cards';
     },
