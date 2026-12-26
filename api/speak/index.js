@@ -1,6 +1,7 @@
 // Mama reads the card out loud.
 // The ElevenLabs key never reaches the browser: it lives only in Azure's
 // application settings (ELEVENLABS_API_KEY, MAMA_VOICE_ID).
+const cfg = require('../shared/config'), web = require('../shared/web'), { membership } = require('../shared/membership');
 const MAX_CHARACTERS = 1200;
 const ALLOWED_HOSTS = ['mamasaidapp.com', 'www.mamasaidapp.com'];
 
@@ -21,6 +22,15 @@ module.exports = async function (context, req) {
   const key = process.env.ELEVENLABS_API_KEY;
   const voice = process.env.MAMA_VOICE_ID;
   if (!key || !voice) { context.res = reply(503, "Mama's voice is not set up yet."); return; }
+
+  // Once sign-in is switched on, Mama reads cards for members only (this uses ElevenLabs credits).
+  if (cfg.ready()) {
+    try {
+      const user = await web.session(req);
+      if (!user) { context.res = reply(401, 'Please sign in first, baby.'); return; }
+      if (!(await membership(user)).member) { context.res = reply(402, 'Start your free week to hear Mama read your card.'); return; }
+    } catch { context.res = reply(500, "Mama couldn't check your membership just now. Please try again."); return; }
+  }
 
   const text = typeof req.body?.text === 'string' ? req.body.text.trim() : '';
   if (!text) { context.res = reply(400, 'Write a message first.'); return; }

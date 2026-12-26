@@ -129,6 +129,7 @@
 <link rel="stylesheet" href="studio-palette.css">
 <link rel="stylesheet" href="studio-home.css">
 <script src="voice-config.js?v=4"></script>
+<script src="account.js"></script>
 </head>
 <body>
 
@@ -136,6 +137,7 @@
   <div class="wrap">
     <a href="#" class="logo">Mama <span>Said</span></a>
     <span style="display:flex;gap:16px;align-items:center;flex-wrap:wrap"><a href="welcome.html" style="font-weight:700;text-decoration:none">How to Use</a>
+    <a href="signin.html" data-account hidden style="font-weight:700;text-decoration:none">Sign In</a>
     <a href="#how-mama-helps" class="nav-cta">Meet Mama</a></span>
   </div>
 </header>
@@ -213,15 +215,15 @@
           <span class="tag"><span id="founder-left">50</span> founder spots left</span>
           <h3>Founders</h3>
           <div class="amount">$7.99<small> /month</small></div>
-          <p>Your first year. Use code <strong>FOUNDER</strong> at checkout.</p>
+          <p>Your first year, then $14.99 a month. Your founder price is added for you at checkout.</p>
           <p class="share-ask">&#128155; Love Mama Said? Please share it with 1&ndash;2 friends.</p>
-          <a class="join-btn" href="https://buy.stripe.com/4gM4gz3CJ29d2mV9qxgbm0h">Start my free week</a>
+          <a class="join-btn" data-join data-founder href="https://buy.stripe.com/4gM4gz3CJ29d2mV9qxgbm0h?prefilled_promo_code=FOUNDER">Start my free week</a>
         </div>
         <div class="price">
           <h3>Monthly</h3>
           <div class="amount">$14.99<small> /month</small></div>
           <p>After the 50 founder spots are gone. Cancel anytime.</p>
-          <a class="join-btn alt-btn" href="https://buy.stripe.com/4gM4gz3CJ29d2mV9qxgbm0h">Start my free week</a>
+          <a class="join-btn alt-btn" data-join href="https://buy.stripe.com/4gM4gz3CJ29d2mV9qxgbm0h">Start my free week</a>
         </div>
       </div>
     </div>
