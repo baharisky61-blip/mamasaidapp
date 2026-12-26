@@ -200,7 +200,7 @@
     if (!message || !message.message) return;
     var v = visit(), mine = message.role ? message.role === 'agent' : message.source === 'ai';
     v.lines.push((mine ? 'You: ' : 'Visitor: ') + String(message.message).slice(0, 300));
-    v.lines = v.lines.slice(-12);
+    v.lines = v.lines.slice(-30);
     saveVisit(v);
   }
 
@@ -247,8 +247,10 @@
       if (before.talks) options.overrides = { agent: { firstMessage: HELLO_AGAIN[(before.talks - 1) % HELLO_AGAIN.length] } };
       conversation = await client.Conversation.startSession(options);
       saveVisit({ talks: before.talks + 1, lines: before.lines });
+      var open = cardMaker(), now = open && before.talks ? open.options().card : null;
       tellMama('The visitor is on the ' + (cardMaker() ? 'card page, so the card is open in front of them.' : 'website, and the card page is not open yet.') +
-        (before.talks && before.lines.length ? ' You already talked earlier in this visit. Pick up from there and do not start over. Notes:\n' + before.lines.join('\n') : ''));
+        (before.talks && before.lines.length ? ' You already talked earlier in this visit. Pick up from there and do not start over. Notes:\n' + before.lines.join('\n') : '') +
+        (now ? '\nTheir card right now: ' + JSON.stringify(now) : ''));
     } catch (error) {
       conversation = null;
       setState('idle', error && (error.name === 'NotAllowedError' || error.name === 'NotFoundError') ? WORDS.mic : WORDS.error);
