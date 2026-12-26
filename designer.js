@@ -36,6 +36,11 @@
     {group:'Just Because', title:'Just Because', message:"No reason. Just because. I appreciate you, baby. Celebrate you."},
     {group:'Just Because', title:'Stay Humble', message:"Stay humble, keep your energy right, and protect your boundaries. You're doing better than you think."}
   ];
+  // Finished cards that are ready to send, each with a moving card (video with music) and a still card.
+  // To add one: put NAME.mp4, NAME.jpg and NAME-small.jpg in assets/ready, then add a line here.
+  const readyMade = [
+    {group:'Inspirational Cards', file:'paradise-earth', name:'Paradise Earth', words:'When I picture forever on a paradise earth, I picture you there with me. Inspired by Psalm 37:29.'}
+  ];
   const suggestions = [
     {name:'Encouragement', words:"Honey, you got all that experience. There's got to be something in there you can do. Your brain already knows what you need. But first, you have to accept that you need it."},
     {name:'Proud of You', words:"Let your light shine, baby! Look what you were able to do. I'm so proud of you, and I'm so thankful."},
@@ -492,6 +497,28 @@
     });
     return li;
   }
+  function readyItem(c) {
+    const src = `assets/ready/${c.file}`;
+    const li = item(`<h3>${esc(c.name)}</h3><video class="ready-video" controls playsinline preload="none" poster="${src}-small.jpg" src="${src}.mp4" aria-label="${esc(c.name)}, a moving card with music. ${esc(c.words)}"></video><div class="ready-actions"><button type="button" class="primary wide">Send the Moving Card</button><button type="button" class="outline wide">Send the Still Card</button></div><p class="status" role="status" aria-live="polite"></p>`);
+    const video = li.querySelector('video'), buttons = li.querySelectorAll('button'), status = li.querySelector('.status');
+    const send = async moving => {
+      video.pause(); buttons.forEach(b => { b.disabled = true; }); status.textContent = 'Getting your card ready…';
+      try {
+        // Watching is for everybody. Sending is for members, once sign-in is on.
+        const user = await whoIsHere();
+        if (user.ready && !user.member) {
+          status.textContent = user.signedIn ? 'Start your free week to send this card. ' : 'Members can send this card. ';
+          const a = document.createElement('a'); a.href = user.signedIn ? 'index.html#pricing' : 'signin.html'; a.textContent = user.signedIn ? 'See how to join.' : 'Sign in or start your free week.'; status.append(a); return;
+        }
+        const r = await fetch(`${src}.${moving ? 'mp4' : 'jpg'}`); if (!r.ok) throw Error('card');
+        const blob = new Blob([await r.arrayBuffer()], {type: moving ? 'video/mp4' : 'image/jpeg'});
+        status.textContent = ''; closeDrawer(); showPhoneSave(blob, moving, [], false, `${c.name.replace(/[^A-Za-z0-9]+/g, '-')}-Card`);
+      } catch { status.textContent = 'This card could not open just now. Please try again.'; }
+      finally { buttons.forEach(b => { b.disabled = false; }); }
+    };
+    buttons[0].addEventListener('click', () => send(true)); buttons[1].addEventListener('click', () => send(false));
+    return li;
+  }
   const views = {
     async sayings(body) {
       body.innerHTML = '<label for="sayings-search">Search Mama\'s Sayings</label><input id="sayings-search" type="search" autocomplete="off"><p class="status" id="sayings-count" role="status"></p><ul class="drawer-list" id="sayings-list"></ul>';
@@ -513,6 +540,14 @@
       quickCards.forEach(q => { if (q.group !== group) { group = q.group; const h = document.createElement('li'); h.className = 'drawer-group'; h.textContent = group; list.append(h); } list.append(quickItem(q)); });
       body.replaceChildren(list);
       return 'Occasions';
+    },
+    'ready-made'(body) {
+      const intro = document.createElement('p'); intro.className = 'empty-note'; intro.textContent = 'These cards are already made, with music and video. Pick one and send it.';
+      const list = document.createElement('ul'); list.className = 'drawer-list';
+      let group = '';
+      readyMade.forEach(c => { if (c.group !== group) { group = c.group; const h = document.createElement('li'); h.className = 'drawer-group'; h.textContent = group; list.append(h); } list.append(readyItem(c)); });
+      body.replaceChildren(intro, list);
+      return 'Ready-Made Cards';
     },
     pictures(body) {
       const grid = document.createElement('div'); grid.className = 'picture-grid';
@@ -614,7 +649,7 @@
     (body.querySelector('input') || $('close-drawer')).focus();
   }
   function closeDrawer() { if (drawer.open) drawer.close(); }
-  drawer.addEventListener('close', () => { if (lastOpener && lastOpener.focus) lastOpener.focus(); });
+  drawer.addEventListener('close', () => { drawer.querySelectorAll('video').forEach(v => v.pause()); if (lastOpener && lastOpener.focus) lastOpener.focus(); });
   drawer.addEventListener('click', e => { if (e.target === drawer) closeDrawer(); });
   $('close-drawer').addEventListener('click', closeDrawer);
   document.querySelectorAll('[data-open]').forEach(b => b.addEventListener('click', () => openDrawer(b.dataset.open, null, b)));
@@ -682,9 +717,10 @@
   }
   const phoneSave = $('phone-save');
   let phoneFiles = [], phoneURL = null;
-  function showPhoneSave(blob, video = false, extras = null, videoFailed = false) {
+  function showPhoneSave(blob, video = false, extras = null, videoFailed = false, readyName = '') {
+    $('phone-keep').hidden = !!readyName; // My Cards is for cards people make themselves
     const ext = video ? (blob.type.includes('mp4') ? 'mp4' : 'webm') : (blob.type === 'image/jpeg' ? 'jpg' : 'png');
-    const main = new File([blob], `${fileName(video ? '-video' : '')}.${ext}`, {type: blob.type || (video ? 'video/mp4' : 'image/png')});
+    const main = new File([blob], `${readyName || fileName(video ? '-video' : '')}.${ext}`, {type: blob.type || (video ? 'video/mp4' : 'image/png')});
     const more = extras || (video ? [] : [soundFile()].filter(Boolean));
     phoneFiles = more.length && navigator.canShare && navigator.canShare({files:[main, ...more]}) ? [main, ...more] : [main];
     const canShare = !!(navigator.canShare && navigator.canShare({files: phoneFiles}));

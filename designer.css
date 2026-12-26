@@ -361,3 +361,12 @@ body.zoomed .card-stage{width:min(94vw,calc((100vh - 170px) * 8 / 7));max-width:
 /* Mama's help (Sayings and Suggestions) only on Step 2: Words */
 body[data-step]:not([data-step="2"]) .side{display:none}
 @media (min-width:1361px){body[data-step]:not([data-step="2"]) .studio{grid-template-columns:minmax(340px,430px) minmax(0,1fr)}}
+
+/* Ready-made cards */
+.ready-banner{display:flex;align-items:center;gap:14px;width:100%;margin:0 0 16px;padding:10px 14px;border:1px solid #dcc49a;border-radius:14px;background:#fff;color:var(--deep-ocean);text-align:left;font:500 var(--fs-small)/1.35 var(--body);cursor:pointer}
+.ready-banner:hover{background:#fbf5ea}
+.ready-banner img{width:44px;height:66px;object-fit:cover;border-radius:6px;flex:none}
+.ready-banner strong{display:block;font-size:var(--fs-body);margin-bottom:2px}
+.ready-video{display:block;width:100%;max-width:300px;aspect-ratio:2/3;margin:10px auto 14px;border-radius:10px;background:#000}
+.ready-actions{display:grid;gap:10px}
+#phone-keep[hidden]{display:none}
