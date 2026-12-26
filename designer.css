@@ -361,3 +361,61 @@ body.zoomed .card-stage{width:min(94vw,calc((100vh - 170px) * 8 / 7));max-width:
 /* Mama's help (Sayings and Suggestions) only on Step 2: Words */
 body[data-step]:not([data-step="2"]) .side{display:none}
 @media (min-width:1361px){body[data-step]:not([data-step="2"]) .studio{grid-template-columns:minmax(340px,430px) minmax(0,1fr)}}
+
+/* Ready-made cards */
+.ready-banner{display:flex;align-items:center;gap:14px;width:100%;margin:0 0 16px;padding:10px 14px;border:1px solid #dcc49a;border-radius:14px;background:#fff;color:var(--deep-ocean);text-align:left;font:500 var(--fs-small)/1.35 var(--body);cursor:pointer}
+.ready-banner:hover{background:#fbf5ea}
+.ready-banner img{width:44px;height:66px;object-fit:cover;border-radius:6px;flex:none}
+.ready-banner strong{display:block;font-size:var(--fs-body);margin-bottom:2px}
+.ready-video{display:block;width:100%;max-width:300px;aspect-ratio:2/3;margin:10px auto 14px;border-radius:10px;background:#000}
+.ready-actions{display:grid;gap:10px}
+#phone-keep[hidden]{display:none}
+
+/* Moving, writing, and taking over from Mama */
+.card.has-picture{touch-action:none;cursor:grab}
+.card.moving-picture{cursor:grabbing}
+.hand-tools{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:12px}
+.picture-quick{display:flex;gap:8px}.picture-quick[hidden]{display:none}
+.hand{min-height:48px;padding:8px 16px;border-radius:999px;border:2px solid #e3caa0;background:#fffcf5;color:var(--deep-ocean);font:700 var(--fs-small)/1.2 var(--body);cursor:pointer;white-space:nowrap}
+.hand:hover{background:#fff3da}
+.take-over{flex:0 1 100%;max-width:340px;background:#0B4057;color:#fffcf5;border-color:#fffcf5;font-size:var(--fs-body)}
+.take-over:hover{background:#14566f}.take-over[aria-pressed=true]{background:#93601F}
+.hand[hidden]{display:none}
+.hand-tip{flex:1 1 100%;margin:0;text-align:center;color:#fffcf5;font-size:var(--fs-small);text-shadow:0 1px 6px #072f43,0 0 2px #072f43}
+.write-box{margin:12px auto 0;padding:14px 16px;width:100%;max-width:560px;border-radius:16px;background:var(--pearl);box-shadow:0 8px 24px #072f4333}
+.write-box[hidden]{display:none}
+.write-box label{display:block;margin:0 0 4px;font-weight:700}
+.write-box input,.write-box textarea{width:100%;margin-bottom:10px;font-size:max(16px,var(--fs-body))}
+.phone-save h2{padding:0 44px;outline:0}
+.phone-save .close-x{position:absolute;top:10px;right:10px;width:44px;height:44px;border:0;border-radius:50%;background:transparent;color:var(--deep-ocean);font-size:20px;cursor:pointer}
+.two-choices{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:6px 0 10px}
+.two-choices button{min-height:60px;margin:0;font-size:var(--fs-body)}
+@media (max-width:480px){.two-choices{grid-template-columns:1fr}.phone-save img,.phone-save video{max-height:40vh}.hand{padding:8px 13px}}
+
+/* Brighter or darker, and trim */
+.card-light{position:absolute;inset:0;pointer-events:none}
+.card-trim{position:absolute;inset:2.2cqi;pointer-events:none;border:.5cqi solid currentColor;box-sizing:border-box}
+.card-trim[hidden]{display:none}
+.card-trim>i{display:none;position:absolute;inset:.9cqi;border:.28cqi solid currentColor;box-sizing:border-box}
+.card-trim.trim-gold-double>i{display:block}
+.card-trim.trim-gold-wide,.card-trim.trim-white-wide{inset:0;border-width:2.2cqi}
+.card-trim.trim-blue,.card-trim.trim-burgundy{inset:0;border-width:1.6cqi}
+.trim-row{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:16px}
+.trim-pick{font:600 14px/1.2 var(--body);color:var(--ink);background:#fff;border:2px solid #e3d5b8;border-radius:10px;padding:8px 4px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px;min-height:78px}
+.trim-pick[aria-pressed=true]{border-color:#14788a;box-shadow:0 0 0 2px #14788a55}
+.trim-sample{position:relative;display:block;width:46px;height:38px;background:#7fa9b3;box-sizing:border-box;border:0 solid currentColor}
+.trim-sample>i{display:none}
+.trim-sample.trim-gold,.trim-sample.trim-white{border-width:2px}
+.trim-sample.trim-gold-double{border-width:2px}.trim-sample.trim-gold-double>i{display:block;position:absolute;inset:2px;border:1px solid currentColor}
+.trim-sample.trim-gold-wide,.trim-sample.trim-white-wide{border-width:6px}
+.trim-sample.trim-blue,.trim-sample.trim-burgundy{border-width:4px}
+/* Inspirational Music */
+.music-list{list-style:none;margin:0 0 18px;padding:0;display:grid;gap:8px}
+.tune{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 12px;border:2px solid #e3d5b8;border-radius:12px;background:#fff}
+.tune.on{border-color:#14788a;background:#f1f9fa}
+.tune-name{flex:1 1 130px;min-width:0}.tune-name strong{display:block}.tune-name small{display:block;color:#4b6470;font-size:14px}
+.tune button{margin:0;padding:10px 14px;min-height:44px;width:auto;font-size:15px}
+@media (max-width:420px){.trim-row{grid-template-columns:repeat(3,1fr)}}
+.card:has(.card-trim:not([hidden])) .card-signature.card-signature{right:5.4cqi;bottom:5.2cqi}
+.clear-card{margin-top:14px}.card-tools .tool{min-width:52px}
+@media (max-width:480px){.two-choices{grid-template-columns:1fr 1fr}.two-choices .primary{grid-column:1/-1}.two-choices .outline{min-height:52px;font-size:var(--fs-small)}}

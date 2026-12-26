@@ -26,6 +26,7 @@
     '[data-talk-state=connecting]{animation:mamaTalkWait 1.2s ease-in-out infinite}',
     '[data-talk-state=listening]{box-shadow:0 0 0 6px #14788acc,0 0 40px 12px #14788a66!important}',
     '[data-talk-state=speaking]{animation:mamaTalkGlow 1s ease-in-out infinite;box-shadow:0 0 0 6px #e3caa0,0 0 50px 18px #f4c542aa!important}',
+    '.mama-cards{position:fixed;inset:0;width:100%;height:100%;height:100dvh;border:0;z-index:9999;background:#0B4057}',
     '@keyframes mamaTalkWait{50%{filter:brightness(1.15)}}',
     '@keyframes mamaTalkGlow{50%{box-shadow:0 0 0 8px #e3caa0,0 0 80px 30px #f4c542cc}}',
     '@media (prefers-reduced-motion:reduce){[data-talk-to-mama]{animation:none!important}}',
@@ -59,7 +60,10 @@
     return library;
   }
 
+  var followers = [], lastState = 'idle', lastWords = WORDS.idle;
   function setState(state, words) {
+    lastState = state; lastWords = words;
+    followers.forEach(function (tell) { try { tell(state, words); } catch (e) {} });
     targets.forEach(function (target) {
       target.dataset.talkState = state;
       target.setAttribute('aria-pressed', state === 'listening' || state === 'speaking' ? 'true' : 'false');
@@ -67,6 +71,8 @@
       if (label) label.textContent = state === 'idle' ? 'Talk with Mama' : (state === 'connecting' ? 'Mama is coming…' : 'Tap to say goodbye');
     });
     statusEls.forEach(function (el) { el.textContent = words; });
+    // The card page shows "Let me do it" while Mama is on the line.
+    try { window.dispatchEvent(new CustomEvent('mama-state', { detail: state })); } catch (e) {}
   }
 
   function hasConsent() {
@@ -108,25 +114,101 @@
     agree.focus();
   }
 
-  // Mama's five card tools (set up on the ElevenLabs agent as "client" tools).
+  // Mama's eight card tools (set up on the ElevenLabs agent as "client" tools).
   // Each one hands the work to the card designer (window.MamaCard in designer.js) and tells Mama what happened.
-  var NOT_OPEN = 'The card maker is not open on this page. Tell the customer to tap "Create" at the top so you can make the card together.';
+  // From any other page, the card page opens right on top, so the talk with Mama never stops or starts over.
+  var NOT_OPEN = 'The card page did not open. Say so, and ask them to tap "Create a Card."';
+  var frame = null, frameReady = null, pageTitle = document.title;
+  function cardMaker() {
+    if (window.MamaCard) return window.MamaCard;
+    try { return frame && frame.contentWindow.MamaCard || null; } catch (e) { return null; }
+  }
+  function openCards(address) {
+    if (window.MamaCard) return Promise.resolve(window.MamaCard);
+    if (frameReady) return frameReady;
+    frame = document.createElement('iframe');
+    frame.className = 'mama-cards';
+    frame.title = 'Make a card with Mama';
+    frame.allow = 'microphone; autoplay; web-share; clipboard-write; fullscreen';
+    frame.src = address || 'designer.html';
+    document.body.appendChild(frame);
+    document.documentElement.style.overflow = 'hidden';
+    history.pushState({ mamaCards: true }, '', 'designer.html'); // Back closes it; refresh stays on the card page.
+    document.title = 'Make a Card | Mama Said';
+    frameReady = new Promise(function (resolve) {
+      var tries = 0, timer = setInterval(function () {
+        var card = cardMaker();
+        if (card || ++tries > 150) {
+          clearInterval(timer);
+          if (!card) closeCards();
+          setTimeout(function () { resolve(card); }, card ? 400 : 0);
+        }
+      }, 100);
+    });
+    return frameReady;
+  }
+  function closeCards() {
+    if (!frame) return;
+    frame.remove(); frame = null; frameReady = null; followers = [];
+    document.documentElement.style.overflow = '';
+    document.title = pageTitle;
+  }
+  var lastBusy = 0, hushed = false;
+  function tellMama(words) { try { if (conversation) conversation.sendContextualUpdate(words); } catch (e) {} }
   function withCard(work) {
     return async function (params) {
-      if (!window.MamaCard) return NOT_OPEN;
       try {
-        var answer = await work(window.MamaCard, params || {});
+        var card = await openCards();
+        if (!card) return NOT_OPEN;
+        var answer = await work(card, params || {});
         return typeof answer === 'string' ? answer : (answer.result || JSON.stringify(answer));
       } catch (e) { return 'Something went wrong changing the card. Ask the customer to try that part by hand.'; }
     };
   }
+  // On pages without the card maker, Mama can still tell people what is there and how to get to it.
+  function readyCards() {
+    if (window.MAMA_READY_CARDS) return Promise.resolve(window.MAMA_READY_CARDS);
+    return new Promise(function (resolve) {
+      var script = document.createElement('script');
+      script.src = 'ready-cards.js?v=clear1';
+      script.onload = function () { resolve(window.MAMA_READY_CARDS || []); };
+      script.onerror = function () { resolve([]); };
+      document.head.appendChild(script);
+    });
+  }
+  async function whatIsThere() {
+    var cards = await readyCards();
+    return JSON.stringify({
+      cardMakerOpen: false,
+      note: 'The card page is not open on their screen. When they ask you to make or show something, your other card tools open it for you. Ask for this list again after it opens to get the picture and background names.',
+      readyMadeCards: cards.map(function (c) { return { name: c.name, group: c.group, words: c.words }; }),
+      inspiration: ['Encouragement', 'Proud of You', 'New Beginnings', 'Just Because', 'Thinking of You', "You're Not Alone", 'Gratitude', 'Family', 'Friendship', 'Good News'],
+      inspirationalMusic: (window.MAMA_MUSIC || []).map(function (m) { return { name: m.name, feel: m.feel }; }),
+      sections: ['Ready-Made Cards', 'Inspirational Music', 'Inspiration', 'Occasions', "Mama's Sayings", 'Card Pictures', 'My Cards']
+    });
+  }
   var cardTools = {
-    get_card_options: withCard(function (card) { return JSON.stringify(card.options()); }),
+    get_card_options: async function () { var card = cardMaker(); return card ? JSON.stringify(card.options()) : whatIsThere(); }, // Only looks. Never opens anything.
+    open_card_section: withCard(function (card, p) { return card.openSection(p.section, p.card); }),
     select_card_style: withCard(function (card, p) { return card.setStyle(p.style); }),
     select_card_picture: withCard(function (card, p) { return card.setPicture(p.picture); }),
+    edit_card: withCard(function (card, p) { return card.editCard(p); }),
+    finish_card: withCard(function (card) { return card.finishCard(); }),
     write_card_message: withCard(function (card, p) { return card.setMessage(p.message, p.title); }),
     guide_card_step: withCard(function (card, p) { return card.goToStep(p.step); })
   };
+
+  // What Mama and the visitor said so far in this visit. Kept only in this browser tab, so she doesn't start over on the next page.
+  var VISIT_KEY = 'mamaVisit', HELLO_AGAIN = ["I'm right here. What do you need?", "Alright, let's keep going.", "I'm still with you. Go ahead.", 'Okay, where were we?'];
+  function visit() { try { return JSON.parse(sessionStorage.getItem(VISIT_KEY)) || { talks: 0, lines: [] }; } catch (e) { return { talks: 0, lines: [] }; } }
+  function saveVisit(v) { try { sessionStorage.setItem(VISIT_KEY, JSON.stringify(v)); } catch (e) {} }
+  function remember(message) {
+    if (!message || !message.message) return;
+    var v = visit(), mine = message.role ? message.role === 'agent' : message.source === 'ai';
+    v.lines.push((mine ? 'You: ' : 'Visitor: ') + String(message.message).slice(0, 300));
+    v.lines = v.lines.slice(-30);
+    saveVisit(v);
+  }
 
   function onTap() {
     if (conversation || starting || hasConsent()) { toggle(); return; }
@@ -151,24 +233,54 @@
       var stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       stream.getTracks().forEach(function (track) { track.stop(); });
       var client = await loadLibrary();
-      conversation = await client.Conversation.startSession({
-        agentId: AGENT_ID,
+      var before = visit(), options = {
         connectionType: 'websocket',
         clientTools: cardTools,
+        onMessage: remember,
         onConnect: function () { setState('listening', WORDS.listening); },
         onDisconnect: function () { if (conversation) { conversation = null; setState('idle', WORDS.goodbye); } },
         onError: function () { conversation = null; setState('idle', WORDS.error); },
         onModeChange: function (change) {
           if (!conversation) return;
           if (change.mode === 'speaking') setState('speaking', WORDS.speaking);
-          else setState('listening', WORDS.listening);
+          else { setState('listening', WORDS.listening); if (hushed) { hushed = false; try { conversation.setVolume({ volume: 1 }); } catch (e) {} } }
         }
-      });
+      };
+      // The test site talks to the test version of Mama, so changes can be tried before they go live.
+      if (window.MAMA_TEST_BRANCH && /\.azurestaticapps\.net$/.test(location.hostname)) {
+        options.signedUrl = 'wss://api.elevenlabs.io/v1/convai/conversation?agent_id=' + AGENT_ID + '&branch_id=' + window.MAMA_TEST_BRANCH;
+      } else options.agentId = AGENT_ID;
+      if (before.talks) options.overrides = { agent: { firstMessage: HELLO_AGAIN[(before.talks - 1) % HELLO_AGAIN.length] } };
+      conversation = await client.Conversation.startSession(options);
+      saveVisit({ talks: before.talks + 1, lines: before.lines });
+      var open = cardMaker(), now = open && before.talks ? open.options().card : null;
+      tellMama('The visitor is on the ' + (cardMaker() ? 'card page, so the card is open in front of them.' : 'website, and the card page is not open yet.') +
+        (before.talks && before.lines.length ? ' You already talked earlier in this visit. Pick up from there and do not start over. Notes:\n' + before.lines.join('\n') : '') +
+        (now ? '\nTheir card right now: ' + JSON.stringify(now) : ''));
     } catch (error) {
       conversation = null;
       setState('idle', error && (error.name === 'NotAllowedError' || error.name === 'NotFoundError') ? WORDS.mic : WORDS.error);
     } finally { starting = false; }
   }
+
+  var startPath = location.pathname;
+  window.MamaTalk = {
+    tap: onTap,
+    tell: tellMama,
+    // Someone is using their hands on the card, so Mama waits instead of filling the quiet.
+    busy: function () { var now = Date.now(); if (!conversation || now - lastBusy < 1500) return; lastBusy = now; try { conversation.sendUserActivity(); } catch (e) {} },
+    // Stops what Mama is saying right now. Her sound comes back for her next words.
+    hush: function () { if (!conversation || lastState !== 'speaking') return; try { conversation.setVolume({ volume: 0 }); hushed = true; } catch (e) {} },
+    follow: function (tell) { followers = [tell]; tell(lastState, lastWords); },
+    // "Home" from the card page: if home is the page underneath, just close the card page and keep talking.
+    goBackTo: function (path) {
+      var same = function (p) { return p.replace(/index(\.html)?$/, '').replace(/\.html$/, ''); };
+      if (!conversation || !frame || same(path) !== same(startPath)) return false;
+      history.back();
+      return true;
+    }
+  };
+  function hostPage() { try { return window.parent !== window && window.parent.MamaTalk || null; } catch (e) { return null; } }
 
   function setUp() {
     targets = Array.prototype.slice.call(document.querySelectorAll('[data-talk-to-mama]'));
@@ -191,8 +303,30 @@
     }
     statusEls = Array.prototype.slice.call(document.querySelectorAll('[data-talk-status]'));
     if (!statusEls.length) statusEls = Array.prototype.slice.call(document.querySelectorAll('.designer-header [role=status]'));
+    var host = hostPage();
+    if (host) { // This is the card page showing on top of another page. That page holds the talk, so this button follows it.
+      targets.forEach(function (target) { target.addEventListener('click', host.tap); });
+      host.follow(setState);
+      document.addEventListener('click', function (e) {
+        var link = e.target.closest && e.target.closest('a[href]');
+        if (!link || link.hasAttribute('download') || !/^https?:$/.test(link.protocol)) return;
+        if (link.pathname === location.pathname && link.hash) return; // a place on this same page
+        if (!link.hash && host.goBackTo(link.pathname)) { e.preventDefault(); return; }
+        if (link.target !== '_blank') link.target = '_top';
+      }, true);
+      return;
+    }
     targets.forEach(function (target) { target.addEventListener('click', onTap); });
     setState('idle', WORDS.idle);
+    // Tapping "Create a Card" in the middle of a talk opens the card page without hanging up on Mama.
+    document.addEventListener('click', function (e) {
+      var link = e.target.closest && e.target.closest('a[href]');
+      if (!link || !conversation || window.MamaCard || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      if (link.origin !== location.origin || !/\/designer(\.html)?$/.test(link.pathname)) return;
+      e.preventDefault();
+      openCards(link.href).then(function (card) { if (card) tellMama('The visitor just opened the card page themselves. It is in front of them now. Do not greet them again.'); else location.href = link.href; });
+    });
+    window.addEventListener('popstate', function () { if (frame && !(history.state && history.state.mamaCards)) closeCards(); });
     window.addEventListener('pagehide', function () { if (conversation) conversation.endSession(); });
   }
 

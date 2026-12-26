@@ -36,6 +36,8 @@
     {group:'Just Because', title:'Just Because', message:"No reason. Just because. I appreciate you, baby. Celebrate you."},
     {group:'Just Because', title:'Stay Humble', message:"Stay humble, keep your energy right, and protect your boundaries. You're doing better than you think."}
   ];
+  const readyMade = window.MAMA_READY_CARDS || []; // the list lives in ready-cards.js
+  const music = window.MAMA_MUSIC || []; // Inspirational Music, same file
   const suggestions = [
     {name:'Encouragement', words:"Honey, you got all that experience. There's got to be something in there you can do. Your brain already knows what you need. But first, you have to accept that you need it."},
     {name:'Proud of You', words:"Let your light shine, baby! Look what you were able to do. I'm so proud of you, and I'm so thankful."},
@@ -51,7 +53,7 @@
 
   /* ---------- Draft ---------- */
   const fresh = () => ({version:3, title:'A note for you', message:'', closing:'Love,', signName:'', style:'lotus', image:null, imageName:'', pictureIndex:-1, art:false, ink:'dark', size:'normal', place:'bottom', wordX:0, wordY:0, mama:false, sound:null, soundName:'', soundKind:'',
-    font:'script', color:'', picFit:'fill', picZoom:100, picX:100, picY:50, picBg:'#fbf6ec', volume:100});
+    font:'script', color:'', picFit:'fill', picZoom:100, picX:100, picY:50, picBg:'#fbf6ec', volume:100, bright:0, trim:''});
   const fonts = [
     {id:'script', name:'Fancy script', sample:"'Great Vibes',cursive"},
     {id:'classic', name:'Classic', sample:"'Cormorant Garamond',Georgia,serif"},
@@ -68,6 +70,17 @@
     {id:'red', name:'Deep red', hex:'#7d1128', tone:'dark'}
   ];
   const picBackgrounds = ['#fbf6ec','#ffffff','#111111','#0b2f4a','#d8b46a','#6e1022','#f3d6d2'];
+  const picBgNames = ['Cream','White','Black','Deep blue','Gold','Burgundy','Blush'];
+  const trims = [
+    {id:'', name:'No trim'},
+    {id:'gold', name:'Gold line', color:'#c99a45'},
+    {id:'gold-double', name:'Double gold', color:'#c99a45'},
+    {id:'gold-wide', name:'Wide gold', color:'#c99a45'},
+    {id:'white', name:'White line', color:'#ffffff'},
+    {id:'white-wide', name:'Wide white', color:'#ffffff'},
+    {id:'blue', name:'Deep blue', color:'#0b4057'},
+    {id:'burgundy', name:'Burgundy', color:'#6e1022'}
+  ];
   let draft = fresh();
   let db = null;
   const MAX_IMAGE = 10 * 1024 * 1024, MAX_SOUND = 15 * 1024 * 1024;
@@ -115,6 +128,7 @@
       d.picZoom = num(value.picZoom, 50, 250, 100); d.picX = num(value.picX, 0, 100, 100); d.picY = num(value.picY, 0, 100, 50);
       d.volume = num(value.volume, 10, 100, 100);
       if (picBackgrounds.includes(value.picBg)) d.picBg = value.picBg;
+      d.bright = num(value.bright, -50, 50, 0); if (trims.some(t => t.id === value.trim)) d.trim = value.trim;
       if (['left','right','bottom'].includes(value.place)) d.place = value.place;
       d.wordX = num(value.wordX, -100, 100, 0); d.wordY = num(value.wordY, -100, 100, 0);
       if (value.sound instanceof Blob && value.sound.size <= MAX_SOUND) { d.sound = value.sound; d.soundName = String(value.soundName || 'Your sound'); d.soundKind = value.soundKind === 'voice' ? 'voice' : 'music'; }
@@ -126,8 +140,28 @@
     return d;
   }
 
+  /* ---------- Who has the card right now: the person or Mama ---------- */
+  // The person always comes first. Touching or typing on the card holds Mama back for a few seconds; "Let me do it" holds her until they ask her back.
+  let lastTouch = 0, holding = false, mamaBusy = 0, tellTimer = null, told = null, mamaState = 'idle';
+  const mamaTalk = () => { try { if (window.parent !== window && window.parent.MamaTalk) return window.parent.MamaTalk; } catch {} return window.MamaTalk || null; };
+  const personHasIt = () => holding || Date.now() - lastTouch < 7000;
+  function handsOn() { lastTouch = Date.now(); const m = mamaTalk(); if (m && m.busy) m.busy(); }
+  const look = () => ({title: draft.title, message: draft.message, closing: draft.signName ? `${draft.closing} ${draft.signName}` : '', picture: draft.image ? draft.imageName : '', background: draft.image ? '' : draft.style,
+    place: [draft.picX, draft.picY, draft.picZoom, draft.picFit].join(), words: [draft.wordX, draft.wordY, draft.place, draft.size, draft.font, draft.color].join(), sound: draft.soundName});
+  // After the person changes something, Mama hears what it was, so she works with it and doesn't put it back.
+  function personChanged() {
+    handsOn(); clearTimeout(tellTimer);
+    tellTimer = setTimeout(() => {
+      const now = look(), names = {title: 'the title', message: 'the message', closing: 'the signature', picture: 'the picture', background: 'the background', place: 'where the picture sits or its size', words: 'how or where the words look', sound: 'the sound'};
+      const what = Object.keys(names).filter(k => !told || told[k] !== now[k]).map(k => names[k]); told = now;
+      const m = mamaTalk(); if (!what.length || !m || !m.tell) return;
+      m.tell(`The visitor just changed ${what.join(' and ')} on the card by hand. Keep it the way they made it unless they ask you to change it. You do not need to say anything about it. The card now: ${JSON.stringify({title: now.title, message: now.message, signature: now.closing, picture: now.picture, background: now.background})}`);
+    }, 1500);
+  }
+
   let saveTimer = null, saving = Promise.resolve();
-  function save() {
+  function save(auto = false) {
+    if (auto === true || mamaBusy) told = look(); else personChanged();
     render();
     clearTimeout(saveTimer);
     saveTimer = setTimeout(() => {
@@ -184,7 +218,14 @@
     const wc = wordColors.find(c => c.id === draft.color && c.id);
     card.style.setProperty('--wc', wc ? wc.hex : '');
     card.className = ['card', `ink-${draft.ink}`, `size-${draft.size}`, `place-${draft.place}`, `font-${draft.font}`, wc ? `wc wc-${wc.tone}` : '', !picture && style.full ? 'full-style' : '', picture ? 'has-picture' : '', picture && draft.art ? 'art-card' : ''].join(' ').replace(/\s+/g, ' ').trim();
-    $('picture-controls').hidden = !picture;
+    // Brighter or darker, and the trim. Both are plain layers on the card, so the saved picture and video match the screen.
+    $('card-light').style.background = draft.bright ? `rgba(${draft.bright > 0 ? '255,255,255' : '0,0,0'},${(Math.abs(draft.bright) / 100).toFixed(2)})` : 'none';
+    const trim = trims.find(t => t.id === draft.trim) || trims[0];
+    $('card-trim').hidden = !trim.id; $('card-trim').className = `card-trim ${trim.id ? 'trim-' + trim.id : ''}`; $('card-trim').style.color = trim.color || '';
+    $('card-bright').value = draft.bright;
+    document.querySelectorAll('.trim-pick').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.trim === draft.trim)));
+    document.querySelectorAll('.tune').forEach(li => { const on = !!draft.sound && draft.soundName === `${li.dataset.name}.mp3`; li.classList.toggle('on', on); li.querySelector('.tune-use').textContent = on ? 'On your card' : 'Use this'; });
+    $('picture-controls').hidden = !picture; $('picture-quick').hidden = !picture;
     document.querySelectorAll('[data-fit]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.fit === draft.picFit)));
     $('pic-zoom').value = draft.picZoom; $('pic-x').value = draft.picX; $('pic-y').value = draft.picY;
     document.querySelectorAll('.pic-bg').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.bg === draft.picBg)));
@@ -236,7 +277,7 @@
           const area = draft.place === 'bottom' ? [0, 22, 40, 13] : draft.place === 'right' ? [20, 0, 20, 35] : [0, 0, 20, 35];
           const d = g.getImageData(...area).data; let sum = 0;
           for (let i = 0; i < d.length; i += 4) sum += (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]) / 255;
-          draft.ink = sum / (d.length / 4) < 0.58 ? 'light' : 'dark'; save();
+          draft.ink = sum / (d.length / 4) < 0.58 ? 'light' : 'dark'; save(true);
         } catch {}
       }
       render(); }; probe.src = url; }
@@ -264,10 +305,63 @@
   document.querySelectorAll('.closing-pick').forEach(b => b.addEventListener('click', () => { draft.closing = b.dataset.closing; $('card-closing').value = draft.closing; save(); if (!draft.signName) $('card-name').focus(); }));
   $('show-mama').addEventListener('change', e => { draft.mama = e.target.checked; save(); });
   // Step 1: move and size the picture
-  const resetPicture = () => { draft.picFit = 'fill'; draft.picZoom = 100; draft.picX = 100; draft.picY = 50; };
+  // Pictures start in the middle. (Card art with room left for words on one side stays to the right, the way it was drawn.)
+  const resetPicture = () => { draft.picFit = 'fill'; draft.picZoom = 100; draft.picX = draft.art ? 100 : 50; draft.picY = 50; };
   document.querySelectorAll('[data-fit]').forEach(b => b.addEventListener('click', () => { draft.picFit = b.dataset.fit; if (draft.picFit === 'fit') { draft.picX = 50; draft.picY = 50; } save(); }));
   [['pic-zoom','picZoom'],['pic-x','picX'],['pic-y','picY']].forEach(([id, key]) => $(id).addEventListener('input', e => { draft[key] = Number(e.target.value); save(); }));
   $('pic-center').addEventListener('click', () => { draft.picZoom = 100; draft.picX = 50; draft.picY = 50; save(); say('card-status', 'Your picture is centered.'); });
+  /* Drag the picture with a finger or the mouse. How big it is compared with the card decides how far it can go. */
+  const pictureSize = () => {
+    const w = card.clientWidth || 1, h = card.clientHeight || 1, r = imgRatio || 8 / 7;
+    const W = parseFloat(card.style.backgroundSize) / 100 * w;
+    return {w, h, W, H: W / r};
+  };
+  // A picture that fits the card exactly has nowhere to go, so give it a little room first.
+  function makeRoom() {
+    const tight = () => { const p = pictureSize(); return Math.abs(p.W - p.w) < p.w * 0.12 || Math.abs(p.H - p.h) < p.h * 0.12; };
+    const by = draft.picFit === 'fill' ? 2 : -2;
+    while (tight() && draft.picZoom + by <= 250 && draft.picZoom + by >= 50) { draft.picZoom += by; render(); }
+  }
+  (() => {
+    let start = null;
+    card.addEventListener('pointerdown', e => {
+      if (e.button > 0 || start || !draft.image || !imgRatio || e.target.closest('.card-words, button')) return;
+      e.preventDefault();
+      start = {x: e.clientX, y: e.clientY, id: e.pointerId, moved: false};
+      try { card.setPointerCapture(e.pointerId); } catch {}
+      handsOn();
+    });
+    card.addEventListener('pointermove', e => {
+      if (!start || e.pointerId !== start.id) return;
+      const dx = e.clientX - start.x, dy = e.clientY - start.y;
+      if (!start.moved) {
+        if (Math.hypot(dx, dy) < 4) return;
+        start.moved = true; makeRoom(); start.px = draft.picX; start.py = draft.picY; card.classList.add('moving-picture');
+      }
+      const p = pictureSize(), keep = n => Math.round(Math.min(100, Math.max(0, n)) * 10) / 10;
+      draft.picX = keep(start.px + dx / (p.w - p.W) * 100); draft.picY = keep(start.py + dy / (p.h - p.H) * 100);
+      card.style.backgroundPosition = `${draft.picX}% ${draft.picY}%`;
+      handsOn();
+    });
+    const end = e => { if (!start || e.pointerId !== start.id) return; const moved = start.moved; start = null; card.classList.remove('moving-picture'); if (moved) { save(); say('card-status', 'Picture moved. Tap "Center" to put it back in the middle.'); } };
+    card.addEventListener('pointerup', end); card.addEventListener('pointercancel', end);
+  })();
+  const resize = by => { draft.picZoom = Math.min(250, Math.max(50, draft.picZoom + by)); if (draft.picZoom < 100 && draft.picFit === 'fill' && by < 0) say('card-status', 'The color behind the picture shows around it now. You can change it under "Move and size your picture."'); save(); };
+  $('pic-bigger').addEventListener('click', () => resize(10));
+  $('pic-smaller').addEventListener('click', () => resize(-10));
+  $('pic-center-quick').addEventListener('click', () => $('pic-center').click());
+
+  /* Write right under the card: tap the words, or the Write button. Same words as Step 2. */
+  function openWriting(field) {
+    $('write-box').hidden = false; $('write-title').value = draft.title; $('write-message').value = draft.message;
+    $('write-open').setAttribute('aria-expanded', 'true');
+    $(field || 'write-message').focus(); handsOn();
+  }
+  const closeWriting = () => { $('write-box').hidden = true; $('write-open').setAttribute('aria-expanded', 'false'); };
+  $('write-open').addEventListener('click', () => $('write-box').hidden ? openWriting() : closeWriting());
+  $('write-done').addEventListener('click', () => { closeWriting(); $('write-open').focus(); });
+  [['write-title', 'card-title', 'title'], ['write-message', 'card-message', 'message']].forEach(([id, twin, key]) => $(id).addEventListener('input', e => { draft[key] = e.target.value; $(twin).value = e.target.value; save(); }));
+
   picBackgrounds.forEach(hex => {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'swatch pic-bg'; b.dataset.bg = hex; b.style.background = hex;
     b.setAttribute('aria-label', `Color behind the picture: ${hex}`); b.title = 'Color behind the picture';
@@ -298,12 +392,13 @@
     words.addEventListener('pointerdown', e => {
       if (e.button > 0) return;
       e.preventDefault();
-      start = {x: e.clientX, y: e.clientY, wx: draft.wordX, wy: draft.wordY, id: e.pointerId};
+      start = {x: e.clientX, y: e.clientY, wx: draft.wordX, wy: draft.wordY, id: e.pointerId, moved: false, title: !!e.target.closest('.card-top, .card-script')}; handsOn();
       try { words.setPointerCapture(e.pointerId); } catch {}
-      words.classList.add('dragging');
     });
     words.addEventListener('pointermove', e => {
       if (!start || e.pointerId !== start.id) return;
+      if (!start.moved && Math.hypot(e.clientX - start.x, e.clientY - start.y) < 5) return;
+      start.moved = true; words.classList.add('dragging'); handsOn();
       const w = card.clientWidth || 1;
       let nx = start.wx + (e.clientX - start.x) / w * 100, ny = start.wy + (e.clientY - start.y) / w * 100;
       // Keep the words on the card.
@@ -316,12 +411,21 @@
       draft.wordX = Math.round(nx * 10) / 10; draft.wordY = Math.round(ny * 10) / 10;
       words.style.transform = `translate(${(draft.wordX * w / 100).toFixed(1)}px, ${(draft.wordY * w / 100).toFixed(1)}px)`;
     });
-    const end = e => { if (!start || e.pointerId !== start.id) return; start = null; words.classList.remove('dragging'); render(); save(); say('card-status', 'Words moved. Tap "Put words back" to undo.'); };
+    const end = e => { if (!start || e.pointerId !== start.id) return; const {moved, title} = start; start = null; words.classList.remove('dragging'); if (!moved) { if (e.type === 'pointerup') openWriting(title ? 'write-title' : 'write-message'); return; } render(); save(); say('card-status', 'Words moved. Tap "Put words back" to undo.'); };
     words.addEventListener('pointerup', end); words.addEventListener('pointercancel', end);
     $('words-reset').addEventListener('click', () => { draft.wordX = 0; draft.wordY = 0; render(); save(); });
     window.addEventListener('resize', () => render());
   })();
   document.querySelectorAll('[data-place]').forEach(b => b.addEventListener('click', () => { draft.place = b.dataset.place; draft.wordX = 0; draft.wordY = 0; if (draft.image && !draft.art) setImageURL(true); save(); }));
+
+  $('card-bright').addEventListener('input', e => { draft.bright = Number(e.target.value); save(); });
+  $('bright-reset').addEventListener('click', () => { draft.bright = 0; save(); });
+  trims.forEach(t => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'trim-pick'; b.dataset.trim = t.id; b.setAttribute('aria-pressed', 'false');
+    const box = document.createElement('i'); box.className = t.id ? `trim-sample trim-${t.id}` : 'trim-sample'; box.style.color = t.color || ''; box.append(document.createElement('i'));
+    b.append(box, document.createTextNode(t.name)); b.addEventListener('click', () => { draft.trim = t.id; save(); });
+    $('trim-row').append(b);
+  });
 
   styles.forEach(style => {
     const tile = document.createElement('button');
@@ -343,7 +447,7 @@
     return button;
   }
   let pictureVersion = 0;
-  async function usePicture(index, quiet = false) {
+  async function usePicture(index, quiet = false, auto = false) {
     const picture = cardPictures[(index + cardPictures.length) % cardPictures.length];
     index = cardPictures.indexOf(picture);
     const version = ++pictureVersion;
@@ -353,7 +457,7 @@
       const blob = await response.blob();
       if (version !== pictureVersion) return;
       draft.image = new Blob([blob], {type:'image/jpeg'}); draft.imageName = picture.name; draft.pictureIndex = index; draft.art = picture.art; draft.ink = 'dark'; resetPicture();
-      setImageURL(true); save();
+      setImageURL(true); save(auto);
       if (!quiet) say('card-status', `${picture.name} is on your card.`);
     } catch { if (!quiet) say('card-status', 'That picture could not load. Please try again.'); }
   }
@@ -396,6 +500,26 @@
     });
     ['play','pause','ended','emptied'].forEach(ev => player.addEventListener(ev, label));
   })();
+  // Inspirational Music: listen first, then put it on any card.
+  async function useMusic(tune) {
+    const r = await fetch(`assets/music/${tune.file}.mp3`); if (!r.ok) throw Error('music');
+    draft.sound = new Blob([await r.arrayBuffer()], {type: 'audio/mpeg'}); draft.soundName = `${tune.name}.mp3`; draft.soundKind = 'music';
+    setSound(); save();
+  }
+  const listen = new Audio(); let listening = null;
+  const stopListening = () => { listen.pause(); if (listening) { listening.textContent = '\u25B6 Listen'; listening = null; } };
+  listen.addEventListener('ended', stopListening);
+  music.forEach(tune => {
+    const li = document.createElement('li'); li.className = 'tune'; li.dataset.name = tune.name;
+    li.innerHTML = `<span class="tune-name"><strong></strong><small></small></span><button type="button" class="outline tune-play">\u25B6 Listen</button><button type="button" class="primary tune-use">Use this</button>`;
+    li.querySelector('strong').textContent = tune.name; li.querySelector('small').textContent = tune.feel;
+    const [play, use] = li.querySelectorAll('button');
+    play.setAttribute('aria-label', `Listen to ${tune.name}`); 
+    play.addEventListener('click', () => { const same = listening === play; stopListening(); if (same) return; $('sound-player').pause(); listen.src = `assets/music/${tune.file}.mp3`; listening = play; play.textContent = '\u275A\u275A Stop'; listen.play().catch(stopListening); });
+    use.addEventListener('click', async () => { stopListening(); try { await useMusic(tune); say('sound-status', `${tune.name} is on your card. It plays when you send it.`); } catch { say('sound-status', 'That music could not open just now. Please try again.'); } });
+    $('music-list').append(li);
+  });
+
   let recorder = null, recordTimer = null;
   $('record-voice').addEventListener('click', async () => {
     const button = $('record-voice');
@@ -492,6 +616,29 @@
     });
     return li;
   }
+  function readyItem(c) {
+    const src = `assets/ready/${c.file}`;
+    const li = item(`<h3>${esc(c.name)}</h3><video class="ready-video" controls playsinline preload="none" poster="${src}-small.jpg" src="${src}.mp4" aria-label="${esc(c.name)}, a moving card with music. ${esc(c.words)}"></video><div class="ready-actions"><button type="button" class="primary wide">Send the Moving Card</button><button type="button" class="outline wide">Send the Still Card</button></div><p class="status" role="status" aria-live="polite"></p>`);
+    li.dataset.ready = c.file;
+    const video = li.querySelector('video'), buttons = li.querySelectorAll('button'), status = li.querySelector('.status');
+    const send = async moving => {
+      video.pause(); buttons.forEach(b => { b.disabled = true; }); status.textContent = 'Getting your card ready…';
+      try {
+        // Watching is for everybody. Sending is for members, once sign-in is on.
+        const user = await whoIsHere();
+        if (user.ready && !user.member) {
+          status.textContent = user.signedIn ? 'Start your free week to send this card. ' : 'Members can send this card. ';
+          const a = document.createElement('a'); a.href = user.signedIn ? 'index.html#pricing' : 'signin.html'; a.textContent = user.signedIn ? 'See how to join.' : 'Sign in or start your free week.'; status.append(a); return;
+        }
+        const r = await fetch(`${src}.${moving ? 'mp4' : 'jpg'}`); if (!r.ok) throw Error('card');
+        const blob = new Blob([await r.arrayBuffer()], {type: moving ? 'video/mp4' : 'image/jpeg'});
+        status.textContent = ''; closeDrawer(); await showPhoneSave(blob, moving, [], false, `${c.name.replace(/[^A-Za-z0-9]+/g, '-')}-Card`, `${src}.jpg`);
+      } catch { status.textContent = 'This card could not open just now. Please try again.'; }
+      finally { buttons.forEach(b => { b.disabled = false; }); }
+    };
+    buttons[0].addEventListener('click', () => send(true)); buttons[1].addEventListener('click', () => send(false));
+    return li;
+  }
   const views = {
     async sayings(body) {
       body.innerHTML = '<label for="sayings-search">Search Mama\'s Sayings</label><input id="sayings-search" type="search" autocomplete="off"><p class="status" id="sayings-count" role="status"></p><ul class="drawer-list" id="sayings-list"></ul>';
@@ -513,6 +660,14 @@
       quickCards.forEach(q => { if (q.group !== group) { group = q.group; const h = document.createElement('li'); h.className = 'drawer-group'; h.textContent = group; list.append(h); } list.append(quickItem(q)); });
       body.replaceChildren(list);
       return 'Occasions';
+    },
+    'ready-made'(body) {
+      const intro = document.createElement('p'); intro.className = 'empty-note'; intro.textContent = 'These cards are already made, with music and video. Pick one and send it.';
+      const list = document.createElement('ul'); list.className = 'drawer-list';
+      let group = '';
+      readyMade.forEach(c => { if (c.group !== group) { group = c.group; const h = document.createElement('li'); h.className = 'drawer-group'; h.textContent = group; list.append(h); } list.append(readyItem(c)); });
+      body.replaceChildren(intro, list);
+      return 'Ready-Made Cards';
     },
     pictures(body) {
       const grid = document.createElement('div'); grid.className = 'picture-grid';
@@ -579,23 +734,25 @@
   // Who is signed in right now. If sign-in is off or unreachable, cards stay on this device like always.
   const whoIsHere = () => window.MamaAccount ? MamaAccount.ready : Promise.resolve({ready:false});
   function savedItem(saved, account) {
-    const li = item(`<div class="saved-card"><span class="thumb"></span><div><h3>${esc(String(saved.draft.title || 'A note for you'))}</h3><small>Saved ${new Date(saved.savedAt).toLocaleDateString()}</small><div class="actions"><button type="button" class="primary">Open</button><button type="button" class="outline">Delete</button></div></div></div>`);
-    const thumb = li.querySelector('.thumb'), [open, remove] = li.querySelectorAll('button');
+    const li = item(`<div class="saved-card"><span class="thumb"></span><div><h3>${esc(String(saved.draft.title || 'A note for you'))}</h3><small>Saved ${new Date(saved.savedAt).toLocaleDateString()}</small><div class="actions"><button type="button" class="primary">Save or Send</button><button type="button" class="outline">Open</button><button type="button" class="outline">Delete</button></div></div></div>`);
+    const thumb = li.querySelector('.thumb'), [out, open, remove] = li.querySelectorAll('button');
     const picture = blob => { thumb.style.backgroundImage = `url("${URL.createObjectURL(blob)}")`; };
     thumb.style.backgroundImage = (styles.find(s => s.id === saved.draft.style) || styles[0]).bg;
     let image = null;
     if (account && saved.image) { image = MamaAccount.part(saved.id, 'image'); image.then(picture).catch(() => {}); }
     else if (!account && saved.draft.image) picture(saved.draft.image);
-    open.addEventListener('click', async () => {
-      open.disabled = true;
+    const openCard = async then => {
+      open.disabled = out.disabled = true;
       try {
         const full = {...saved.draft};
         if (account && saved.image) full.image = await image.catch(() => MamaAccount.part(saved.id, 'image'));
         if (account && saved.sound) full.sound = await MamaAccount.part(saved.id, 'sound');
-        draft = readStored(full) || fresh(); populate(); save(); closeDrawer(); say('card-status', `"${draft.title}" is open.`);
+        draft = readStored(full) || fresh(); populate(); save(); keptKey = cardKey(draft); closeDrawer(); say('card-status', `"${draft.title}" is open.`); if (then) setTimeout(then, 0);
       } catch { say('card-status', 'This card could not be opened. Please try again.'); open.textContent = 'Try Again'; }
-      finally { open.disabled = false; }
-    });
+      finally { open.disabled = out.disabled = false; }
+    };
+    open.addEventListener('click', () => openCard());
+    out.addEventListener('click', () => openCard(async () => { for (let i = 0; i < 40 && draft.image && !imgRatio; i++) await new Promise(ok => setTimeout(ok, 50)); $('send-card').click(); }));
     remove.addEventListener('click', async () => {
       if (!confirm('Delete this saved card? This cannot be undone.')) return;
       remove.disabled = true;
@@ -614,33 +771,30 @@
     (body.querySelector('input') || $('close-drawer')).focus();
   }
   function closeDrawer() { if (drawer.open) drawer.close(); }
-  drawer.addEventListener('close', () => { if (lastOpener && lastOpener.focus) lastOpener.focus(); });
+  drawer.addEventListener('close', () => { drawer.querySelectorAll('video').forEach(v => v.pause()); if (lastOpener && lastOpener.focus) lastOpener.focus(); });
   drawer.addEventListener('click', e => { if (e.target === drawer) closeDrawer(); });
   $('close-drawer').addEventListener('click', closeDrawer);
   document.querySelectorAll('[data-open]').forEach(b => b.addEventListener('click', () => openDrawer(b.dataset.open, null, b)));
   $('search-form').addEventListener('submit', e => { e.preventDefault(); const q = $('site-search').value; if (q.trim()) openDrawer('search', q, $('site-search')); });
 
-  // Saves the card, then opens My Cards so people can see it is really there.
+  // Puts the card in My Cards: the account for members, this device for everybody else. The same card is never kept twice.
+  let keptKey = '', keeping = null;
+  const cardKey = d => JSON.stringify({...d, image: d.image ? `${d.image.size} ${d.imageName}` : '', sound: d.sound ? `${d.sound.size} ${d.soundName}` : ''});
   async function keepCard() {
-    const tell = text => { say('card-status', text); say('save-card-status', text); };
-    const buttons = [$('save-to-my-cards'), $('phone-keep')], user = await whoIsHere();
-    const card = {id: `${Date.now()}`, savedAt: Date.now(), draft: {...draft}};
-    buttons.forEach(x => { x.disabled = true; }); tell('Saving your card…');
+    const key = cardKey(draft), where = $('save-card-status');
+    const answer = (saved, note = '') => { where.textContent = note; if (saved) keptKey = key; return {saved, note}; };
+    if (key === keptKey) return {saved: true, note: ''};
+    const kept = {id: `${Date.now()}`, savedAt: Date.now(), draft: {...draft}};
+    let user = {ready: false};
     try {
-      if (user.signedIn && user.member) { await MamaAccount.saveCard(card); tell('Saved to My Cards. You can open it on any device.'); }
-      else {
-        if (!db) { tell('This browser is not saving cards. Download your card instead.'); return; }
-        const all = await tx('saved', 'readonly', s => s.getAll());
-        if (all.length >= 30) { tell('My Cards is full (30 cards). Delete one first.'); return; }
-        await tx('saved', 'readwrite', s => s.put(card)); tell(user.ready ? 'Saved on this device only.' : 'Saved to My Cards.');
-      }
-      if (phoneSave.open) { $('phone-save-video').pause(); phoneSave.close(); }
-      openDrawer('my-cards', null, $('save-to-my-cards'));
-    } catch (e) { tell(user.signedIn && e.message ? `Not saved. ${e.message}` : 'Your card could not be saved. Please try again.'); }
-    finally { buttons.forEach(x => { x.disabled = false; }); }
+      user = await whoIsHere();
+      if (user.signedIn && user.member) { await MamaAccount.saveCard(kept); return answer(true, 'It is in My Cards. You can open it on any device.'); }
+      if (!db) return answer(false, 'This browser is not keeping cards, so save it to your device now.');
+      const all = await tx('saved', 'readonly', s => s.getAll());
+      if (all.length >= 30) return answer(false, 'My Cards is full (30 cards), so save it to your device now.');
+      await tx('saved', 'readwrite', s => s.put(kept)); return answer(true, user.ready ? 'It is in My Cards on this device only.' : 'It is in My Cards.');
+    } catch (e) { return answer(false, user.signedIn && e.message ? `It is not in My Cards yet. ${e.message}` : 'It is not in My Cards yet, so save it to your device now.'); }
   }
-  $('save-to-my-cards').addEventListener('click', keepCard);
-  $('phone-keep').addEventListener('click', keepCard);
 
   /* ---------- Zoom and Fit ---------- */
   function setZoom(on) { document.body.classList.toggle('zoomed', on); $('zoom-card').setAttribute('aria-pressed', String(on)); requestAnimationFrame(fitWords); }
@@ -680,51 +834,111 @@
       throw lastError || Error('no picture');
     } finally { card.classList.remove('exporting'); if (moved) { words.removeAttribute('style'); render(); } if (zoomed) setZoom(true); }
   }
+  /* "Your card has been saved": one page, two choices. Save to My Device, or Send. */
   const phoneSave = $('phone-save');
-  let phoneFiles = [], phoneURL = null;
-  function showPhoneSave(blob, video = false, extras = null, videoFailed = false) {
+  const isApple = () => /iPhone|iPad|iPod|Macintosh/i.test(navigator.userAgent);
+  const EMAIL = {subject: 'I made this card for you', body: 'I made this card for you with Mama Said.\n\nThe card is attached.'};
+  let readyStill = '', mainFile = null, sideFiles = [], phoneURL = null, taken = null;
+  const takeFiles = () => { taken = mainFile; downloadBlob(mainFile, mainFile.name); sideFiles.forEach(f => downloadBlob(f, f.name)); };
+  async function showPhoneSave(blob, video = false, extras = null, videoFailed = false, readyName = '', still = '') {
+    readyStill = still ? new URL(still, location.href).href : '';
+    const kept = readyName ? {saved: false, note: ''} : await (keeping || keepCard()); keeping = null;
     const ext = video ? (blob.type.includes('mp4') ? 'mp4' : 'webm') : (blob.type === 'image/jpeg' ? 'jpg' : 'png');
-    const main = new File([blob], `${fileName(video ? '-video' : '')}.${ext}`, {type: blob.type || (video ? 'video/mp4' : 'image/png')});
-    const more = extras || (video ? [] : [soundFile()].filter(Boolean));
-    phoneFiles = more.length && navigator.canShare && navigator.canShare({files:[main, ...more]}) ? [main, ...more] : [main];
-    const canShare = !!(navigator.canShare && navigator.canShare({files: phoneFiles}));
+    mainFile = new File([blob], `${readyName || fileName(video ? '-video' : '')}.${ext}`, {type: blob.type || (video ? 'video/mp4' : 'image/png')});
+    sideFiles = extras || (video ? [] : [soundFile()].filter(Boolean));
     if (phoneURL) URL.revokeObjectURL(phoneURL);
     phoneURL = URL.createObjectURL(blob);
     $('phone-save-image').hidden = video; $('phone-save-video').hidden = !video;
     if (video) { $('phone-save-video').src = phoneURL; $('phone-save-image').removeAttribute('src'); }
     else { $('phone-save-image').src = phoneURL; $('phone-save-video').removeAttribute('src'); }
-    $('phone-save-title').textContent = video ? 'Your video card is ready' : 'Save your card';
-    $('phone-share').textContent = video ? 'Save or Send My Video' : 'Save or Send My Card';
-    $('phone-share').hidden = !canShare;
-    // On a computer, the card is downloaded by a button the customer clicks herself.
-    // (Browsers block a download that starts on its own after a wait, like making Mama's video.)
-    const computer = !isPhone();
-    const dl = $('phone-save-download'); dl.href = phoneURL; dl.download = main.name; dl.hidden = !(video || computer);
-    dl.textContent = computer ? (video ? 'Download My Video Card' : 'Download My Card') : 'Download it instead';
-    dl.classList.toggle('primary', computer); dl.classList.toggle('outline', !computer);
-    computerExtras = computer ? more : [];
-    const apple = /iPhone|iPad|iPod|Macintosh/i.test(navigator.userAgent);
-    const hold = video ? 'press play to watch it.' : (apple ? 'press and hold the picture, then tap "Save to Photos."' : 'press and hold the picture, then tap "Download image."');
-    $('phone-save-help').textContent = canShare ? `Tap the button to save or send it${phoneFiles.length > 1 ? ' with your sound' : ''}. Or ${hold}` : hold[0].toUpperCase() + hold.slice(1);
-    if (computer) { $('phone-share').hidden = true; $('phone-save-help').textContent = `Click "${dl.textContent}." It will go to your Downloads folder.${more.length ? ' Your sound comes with it.' : ''}`; }
-    if (videoFailed) $('phone-save-help').textContent = (phoneFiles.length > 1 ? "This phone couldn't make a video, so your card is ready as a picture, with the sound included. " : "This phone couldn't make a video, so your card is ready as a picture. ") + $('phone-save-help').textContent;
-    phoneSave.showModal();
+    $('phone-save-title').textContent = kept.saved ? 'Your card has been saved.' : 'Your card is ready.';
+    $('phone-save-lead').textContent = 'Please save it to your device, or send it.';
+    $('phone-save-help').textContent = [videoFailed ? (sideFiles.length ? "This phone couldn't make a video, so your card is a picture, and the sound goes with it when you send it." : "This phone couldn't make a video, so your card is a picture.") : '', kept.note].filter(Boolean).join(' ');
+    if (!phoneSave.open) phoneSave.showModal();
+    phoneSave.scrollTop = 0;
   }
-  $('phone-share').addEventListener('click', async () => {
-    try { await navigator.share({files: phoneFiles, title: 'My Mama Said card'}); }
-    catch (e) { if (e.name !== 'AbortError') $('phone-save-help').textContent = $('phone-save-video').hidden ? 'Press and hold the picture, then tap "Save to Photos."' : 'Tap "Download it instead," then use the share button to save the video.'; }
+  const help = text => { $('phone-save-help').textContent = text; $('phone-save-help').scrollIntoView({block: 'nearest'}); };
+  const canShare = files => { try { return !!(navigator.share && navigator.canShare && navigator.canShare({files})); } catch { return false; } };
+  // Opens the phone's own list (Messages, Mail, Save Image…). Returns 'done', 'closed', or 'no'.
+  async function phoneList(files) {
+    if (!canShare(files)) return 'no';
+    const failed = e => e && e.name === 'AbortError' ? 'closed' : 'no';
+    try { await navigator.share({files}); return 'done'; }
+    catch (e) {
+      if (failed(e) === 'closed') return 'closed';
+      // When this page is showing on top of another one, some phones only let the page underneath open the list.
+      try { if (window.parent !== window && window.parent.navigator.share) { await window.parent.navigator.share({files}); return 'done'; } } catch (e2) { return failed(e2); }
+      return 'no';
+    }
+  }
+  const holdHelp = () => isApple() ? 'Press and hold the picture above, then tap "Save to Photos."' : 'Press and hold the picture above, then tap "Download image."';
+  $('save-device').addEventListener('click', async () => {
+    const video = !$('phone-save-video').hidden;
+    $('phone-save-video').pause();
+    // iPhones only put pictures in Photos from the phone's own list. Only the card goes in, because "Save Image" disappears when a sound file is with it.
+    if (isPhone() && isApple()) {
+      help(video ? 'Tap "Save Video" in the list. It goes to your Photos.' : 'Tap "Save Image" in the list. It goes to your Photos.');
+      const how = await phoneList([mainFile]);
+      if (how === 'done') help('Done. If you tapped Save, look in your Photos.');
+      else if (how === 'closed') help(`Not saved yet. Tap "Save to My Device" again, then "${video ? 'Save Video' : 'Save Image'}."`);
+      else if (video) { downloadBlob(mainFile, mainFile.name); help('Your video went to your Files app, in Downloads.'); }
+      else help(holdHelp());
+      return;
+    }
+    takeFiles();
+    help(isPhone() ? `Saved. Look in your ${video ? 'videos' : 'pictures'} or your Downloads.${video ? '' : ` Not there? ${holdHelp()}`}` : 'Saved. Look in your Downloads folder.');
   });
-  let computerExtras = [];
-  $('phone-save-download').addEventListener('click', () => {
-    computerExtras.forEach(f => downloadBlob(f, f.name));
-    say('card-status', 'Your card was downloaded. Look in your Downloads folder.');
+  $('send-out').addEventListener('click', async () => {
+    $('phone-save-video').pause();
+    if (isPhone()) {
+      const all = [mainFile, ...sideFiles], how = await phoneList(canShare(all) ? all : [mainFile]);
+      if (how === 'done') help('Your card is on its way.');
+      else if (how === 'closed') help('Not sent yet. Tap "Send" again when you are ready.');
+      else help('This phone would not open the send list here. Tap "Save to My Device" first, then send the card from your photos.');
+      return;
+    }
+    // A website can't put a file in an email, so the card is downloaded and the email opens ready for it.
+    if (taken !== mainFile) takeFiles();
+    const q = `subject=${encodeURIComponent(EMAIL.subject)}&body=${encodeURIComponent(EMAIL.body)}`;
+    const mail = document.createElement('a'); mail.href = `mailto:?${q}`; mail.target = '_top'; document.body.append(mail);
+    setTimeout(() => { mail.click(); mail.remove(); }, 300);
+    help(`Your email is opening. Click the paperclip and pick "${mainFile.name}" from your Downloads folder. `);
+    const g = document.createElement('a'); g.href = `https://mail.google.com/mail/?view=cm&fs=1&su=${encodeURIComponent(EMAIL.subject)}&body=${encodeURIComponent(EMAIL.body)}`; g.target = '_blank'; g.rel = 'noopener'; g.textContent = 'Email did not open? Use Gmail.';
+    $('phone-save-help').append(g);
   });
-  $('phone-save-done').addEventListener('click', () => { $('phone-save-video').pause(); phoneSave.close(); });
+  const closeSaved = () => { $('phone-save-video').pause(); phoneSave.close(); };
+  $('phone-save-done').addEventListener('click', closeSaved);
+
+  /* Print: only the card, by itself, on one sheet. A moving card prints as its picture. */
+  async function printCard(source) {
+    // When this page is showing on top of another one, phones print the page underneath, so the card is put there.
+    let win = window; try { if (window.top.document) win = window.top; } catch {}
+    if (typeof win.print !== 'function') throw Error('print');
+    const doc = win.document; doc.getElementById('mama-print')?.remove(); doc.getElementById('mama-print-style')?.remove();
+    const url = typeof source === 'string' ? source : URL.createObjectURL(source);
+    const style = doc.createElement('style'); style.id = 'mama-print-style';
+    style.textContent = '#mama-print{display:none}@media print{@page{margin:12mm}html,body{background:#fff!important;margin:0!important;padding:0!important;height:auto!important;min-height:0!important;overflow:visible!important}body>*:not(#mama-print){display:none!important}#mama-print{display:block!important;text-align:center}#mama-print img{max-width:100%;max-height:90vh;width:auto;height:auto;break-inside:avoid}}';
+    const box = doc.createElement('div'); box.id = 'mama-print';
+    const img = doc.createElement('img'); img.alt = 'Your card'; img.src = url; box.append(img);
+    doc.head.append(style); doc.body.append(box);
+    await img.decode();
+    win.setTimeout(() => { if (box.isConnected) { box.remove(); style.remove(); } if (typeof source !== 'string') URL.revokeObjectURL(url); }, 120000);
+    win.print();
+  }
+  document.querySelectorAll('[data-print-card]').forEach(b => b.addEventListener('click', async () => {
+    const onSaved = phoneSave.contains(b), tell = t => onSaved ? help(t) : say('card-status', t);
+    b.disabled = true; $('phone-save-video').pause(); tell('Getting your card ready to print…');
+    try {
+      await printCard(onSaved && readyStill ? readyStill : onSaved && $('phone-save-video').hidden ? mainFile : await cardPicture());
+      tell('');
+    } catch { tell('This phone would not open the print page. Save the card to your device, then print it from your photos.'); }
+    finally { b.disabled = false; }
+  }));
   $('download-card').addEventListener('click', async () => {
     const button = $('download-card'); button.disabled = true; say('card-status', 'Getting your card ready…');
     try {
       const blob = await cardPicture();
-      showPhoneSave(blob); say('card-status', isPhone() ? 'Your card is ready to save to your phone.' : 'Your card is ready. Click "Download My Card."');
+      await showPhoneSave(blob); say('card-status', '');
     } catch { say('card-status', 'The download did not work. Please try again.'); }
     finally { button.disabled = false; }
   });
@@ -760,10 +974,20 @@
   });
 
   /* ---------- Start over, text size, start up ---------- */
-  $('start-over').addEventListener('click', () => {
-    if (!confirm('Start over? This clears your words, picture, and sound. Saved cards in My Cards stay.')) return;
+  function clearCard(question) {
+    if (!confirm(question)) return;
+    if (player && !player.paused) player.pause();
+    if (phoneSave.open) closeSaved();
+    setZoom(false);
     draft = fresh(); populate(); usePicture(0, true); showStep(1);
-  });
+    say('card-status', 'Your card is clear. Start with a picture.');
+    $('card-stage').scrollIntoView({block: 'center', behavior: 'smooth'});
+  }
+  const CLEARS = 'This takes off your words, picture, and sound. Saved cards in My Cards stay.';
+  document.querySelectorAll('[data-clear-card]').forEach(b => b.addEventListener('click', () => clearCard(`Clear this card? ${CLEARS}`)));
+  $('start-over').addEventListener('click', () => clearCard(`Start another card? ${CLEARS}`));
+  // After a ready-made card, go back to those cards and leave the card they were making alone.
+  $('start-another').addEventListener('click', () => { if (readyStill) { closeSaved(); openDrawer('ready-made'); } else clearCard(`Start another card? ${CLEARS}`); });
   const sizeKey = 'mama-said-interface-text-size';
   const applySize = v => { const s = ['normal','large','extra-large'].includes(v) ? v : 'normal'; document.documentElement.dataset.textSize = s; $('interface-text-size').value = s; requestAnimationFrame(fitWords); };
   try { applySize(localStorage.getItem(sizeKey)); } catch { applySize('normal'); }
@@ -775,8 +999,8 @@
     try { db = await openDatabase(); restored = readStored(await tx('drafts', 'readonly', s => s.get('current'))); }
     catch { db = null; say('save-status', 'This browser is not saving drafts. Your card stays on this page.'); }
     restored = lastWords(restored);
-    if (restored) { draft = restored; populate(); save(); }
-    else { populate(); await usePicture(0, true); } // First visit: the lotus grandma, like the design picture.
+    if (restored) { draft = restored; populate(); save(true); }
+    else { populate(); await usePicture(0, true, true); } // First visit: the lotus grandma, like the design picture.
     document.fonts.ready.then(fitWords);
     // Fresh from signing in: show the saved cards, but only if there are some. "Open My Cards" always shows them.
     const cards = new URLSearchParams(location.search).get('cards');
@@ -814,7 +1038,8 @@
     button.disabled = true; say('card-status', 'Getting your video card ready…');
     let timer = null, drawTimer = null, cleanup = () => {}, failed = false;
     try {
-      await audio.resume();
+      await Promise.race([audio.resume(), new Promise(ok => setTimeout(ok, 2500))]);
+      if (audio.state !== 'running') throw Error('sound');
       const music = draft.sound ? await audio.decodeAudioData(await draft.sound.arrayBuffer()) : null;
       const textNow = cardWords();
       const mama = (voiceCache.blob && voiceCache.text === textNow) ? await audio.decodeAudioData(await voiceCache.blob.arrayBuffer()).catch(() => null) : null;
@@ -857,7 +1082,7 @@
       rec.stop(); await done;
       const blob = new Blob(chunks, {type: type.split(';')[0]});
       if (!blob.size) throw Error('empty');
-      showPhoneSave(blob, true); say('card-status', 'Your video card is ready.');
+      await showPhoneSave(blob, true); say('card-status', '');
     } catch (e) {
       failed = true;
     } finally {
@@ -875,15 +1100,13 @@
         const music = soundFile(); if (music) extras.push(music);
         if (mamaReady()) extras.push(new File([voiceCache.blob], `${fileName('-mama-voice')}.mp3`, {type: voiceCache.blob.type || 'audio/mpeg'}));
       }
-      showPhoneSave(blob, false, extras, videoFailed); say('card-status', isPhone() ? '' : 'Your card is ready. Click "Download My Card."');
+      await showPhoneSave(blob, false, extras, videoFailed); say('card-status', '');
     } catch { say('card-status', 'Something went wrong making your card. Please tap Send My Card again.'); }
     finally { button.disabled = false; }
   }
-  $('send-card').addEventListener('click', async () => {
-    const button = $('send-card');
-    if (draft.sound || mamaReady()) return makeVideo(button);
-    return sendPicture(button);
-  });
+  // Both buttons do the same thing: keep the card in My Cards, get it ready, then show the two choices.
+  const finishCard = button => { keeping = keepCard(); return draft.sound || mamaReady() ? makeVideo(button) : sendPicture(button); };
+  ['send-card', 'save-to-my-cards'].forEach(id => $(id).addEventListener('click', () => finishCard($(id))));
   updateSendHint();
 
   /* ---------- Speak My Message: the phone/computer's own speech-to-text (free, no ElevenLabs credits) ---------- */
@@ -967,17 +1190,53 @@
     return list.find(x => keys.some(k => plain(x[k]) === w))
       || list.find(x => keys.some(k => plain(x[k]).includes(w) || w.includes(plain(x[k]))));
   };
-  window.MamaCard = {
+  // The parts of the card page Mama can open for someone.
+  const sectionNames = {
+    'ready-made': ['Ready-Made Cards', 'These are finished cards with music and video. They press play to watch one, then tap "Send the Moving Card" or "Send the Still Card."'],
+    inspiration: ['Inspiration', "These are Mama's Suggestions, ideas for words. They tap one, then tap Add to my card."],
+    occasions: ['Occasions', 'These are cards with the words already written. They tap Use This Card.'],
+    sayings: ["Mama's Sayings", 'These are the 99 sayings. They tap Add to Card.'],
+    pictures: ['Card Pictures', 'These are all the pictures. They tap one to put it on the card.'],
+    music: ['Inspirational Music', 'These are short pieces of music for any card. They tap Listen, then tap Use this. Or you can put one on for them with edit_card.'],
+    'my-cards': ['My Cards', 'These are the cards they saved.']
+  };
+  const mamaCard = {
+    async openSection(wanted, cardName) {
+      const w = plain(wanted);
+      let key = Object.keys(sectionNames).find(k => plain(k) === w || plain(sectionNames[k][0]) === w);
+      if (!key && /ready|pre ?made|already made|finished/.test(w)) key = 'ready-made';
+      if (!key) key = Object.keys(sectionNames).find(k => w && (plain(sectionNames[k][0]).includes(w) || w.includes(plain(k))));
+      if (!key) return {ok: false, result: `No section called "${wanted}". Sections: ${Object.values(sectionNames).map(x => x[0]).join(', ')}.`};
+      if (key === 'inspiration') { closeDrawer(); $('suggestions-title').scrollIntoView({block: 'center', behavior: 'smooth'}); return {ok: true, result: `${sectionNames[key][0]} is on the screen. ${sectionNames[key][1]} Ideas: ${suggestions.map(x => x.name).join(', ')}.`}; }
+      if (key === 'music') { closeDrawer(); showStep(3); $('music-title').scrollIntoView({block: 'center', behavior: 'smooth'}); return {ok: true, result: `${sectionNames[key][0]} is on the screen. ${sectionNames[key][1]} Music: ${music.map(m => `${m.name} (${m.feel})`).join(', ')}.`}; }
+      await openDrawer(key, null, document.querySelector(`[data-open="${key}"]`));
+      let extra = '';
+      if (key === 'ready-made') {
+        extra = ` Cards here: ${readyMade.map(c => `${c.name} (${c.group})`).join(', ')}.`;
+        const one = cardName && findBy(readyMade, cardName, 'name');
+        if (one) { const el = document.querySelector(`[data-ready="${one.file}"]`); if (el) el.scrollIntoView({block: 'start', behavior: 'smooth'}); extra += ` ${one.name} is showing.`; }
+      }
+      return {ok: true, result: `${sectionNames[key][0]} is open. ${sectionNames[key][1]}${extra}`};
+    },
     options() {
       return {
         backgrounds: styles.map(s => s.name),
         pictures: cardPictures.map(p => p.name),
+        readyMadeCards: readyMade.map(c => ({name: c.name, group: c.group, words: c.words})),
+        inspiration: suggestions.map(x => x.name),
+        inspirationalMusic: music.map(m => ({name: m.name, feel: m.feel})),
+        fonts: fonts.map(f => f.name), wordColors: wordColors.map(c => c.name), trims: trims.map(t => t.name), colorsBehindPicture: picBgNames,
+        occasions: [...new Set(quickCards.map(q => q.group))],
+        sections: Object.keys(sectionNames).map(k => sectionNames[k][0]),
         steps: stepNames,
         currentStep: stepNames[step - 1],
-        card: {title: draft.title, message: draft.message, background: draft.image ? '' : (styles.find(s => s.id === draft.style) || {}).name, picture: draft.image ? draft.imageName : ''}
+        card: {title: draft.title, message: draft.message, background: draft.image ? '' : (styles.find(s => s.id === draft.style) || {}).name, picture: draft.image ? draft.imageName : '',
+          signed: draft.signName ? `${draft.closing} ${draft.signName}` : '', font: (fonts.find(f => f.id === draft.font) || {}).name, wordSize: draft.size === 'normal' ? 'medium' : draft.size, wordColor: (wordColors.find(c => c.id === draft.color) || {}).name,
+          trim: (trims.find(t => t.id === draft.trim) || {}).name, brightness: draft.bright, music: draft.sound ? draft.soundName.replace(/\.mp3$/, '') : ''}
       };
     },
     setStyle(wanted) {
+      closeDrawer(); // so the card is in view
       const style = findBy(styles, wanted, 'name', 'id');
       if (!style) return {ok: false, result: `No background called "${wanted}". Choices: ${styles.map(s => s.name).join(', ')}.`};
       showStep(1);
@@ -986,6 +1245,7 @@
       return {ok: true, result: `The ${style.name} background is now on the card.`};
     },
     async setPicture(wanted) {
+      closeDrawer(); // so the card is in view
       const picture = findBy(cardPictures, wanted, 'name', 'file');
       if (!picture) return {ok: false, result: `No picture called "${wanted}". Use get_card_options for the list of picture names.`};
       showStep(1);
@@ -993,6 +1253,7 @@
       return {ok: draft.imageName === picture.name, result: draft.imageName === picture.name ? `The ${picture.name} picture is now on the card.` : 'That picture could not load. Ask the customer to try another.'};
     },
     setMessage(message, title) {
+      closeDrawer(); // so the card is in view
       const words = String(message || '').trim().slice(0, 500), heading = String(title || '').trim().slice(0, 80);
       if (!words && !heading) return {ok: false, result: 'Nothing to write. Ask the customer what they want the card to say.'};
       showStep(2);
@@ -1002,17 +1263,103 @@
       save(); say('card-status', words ? 'Mama wrote your message on the card.' : 'Mama put your title on the card.');
       return {ok: true, result: `The card's title is "${draft.title || '(none)'}" and its message is "${draft.message || '(none yet)'}".`};
     },
+    // Everything a person can change by hand, Mama can change too. She sends only what they asked for.
+    async editCard(p) {
+      closeDrawer();
+      const done = [], no = [];
+      const pick = (list, wanted, what, use) => { const x = findBy(list, wanted, 'name', 'id'); if (x) { use(x); done.push(`${what}: ${x.name}`); } else no.push(`no ${what} called "${wanted}" (choices: ${list.map(i => i.name).join(', ')})`); };
+      const has = k => p[k] !== undefined && p[k] !== null && String(p[k]).trim() !== '';
+      if (has('font')) pick(fonts, p.font, 'writing style', f => { draft.font = f.id; });
+      if (has('word_color')) pick(wordColors, p.word_color, 'word color', c => { draft.color = c.id; });
+      if (has('word_size')) {
+        const order = ['small', 'normal', 'large'], w = plain(p.word_size), now = order.indexOf(draft.size);
+        const n = /big|up|larger/.test(w) ? now + 1 : /smaller|down/.test(w) ? now - 1 : /medium|normal|regular/.test(w) ? 1 : /small/.test(w) ? 0 : /large/.test(w) ? 2 : now;
+        if (n > 2) no.push('the words are already as big as they go'); else if (n < 0) no.push('the words are already as small as they go');
+        else { draft.size = order[n]; done.push(`word size: ${['small', 'medium', 'large'][n]}`); }
+      }
+      if (has('words_place')) { const w = plain(p.words_place), place = ['left', 'right', 'bottom'].find(x => w.includes(x)); if (place) { draft.place = place; draft.wordX = 0; draft.wordY = 0; done.push(`words: ${place}`); if (draft.image && !draft.art) setImageURL(true); } else no.push('words can go left, right or bottom'); }
+      if (has('sign_name')) { draft.signName = String(p.sign_name).trim().slice(0, 40); $('card-name').value = draft.signName; done.push(`signed: ${draft.signName}`); }
+      if (has('closing')) { draft.closing = String(p.closing).trim().slice(0, 40); $('card-closing').value = draft.closing; done.push(`closing: ${draft.closing}`); }
+      if (has('picture')) {
+        const w = plain(p.picture);
+        if (!draft.image) no.push('there is no picture on the card yet, only a background');
+        else {
+          const nudge = (key, by) => { makeRoom(); const z = pictureSize(), over = key === 'picX' ? z.W > z.w : z.H > z.h; draft[key] = Math.min(100, Math.max(0, draft[key] + (over ? -by : by))); };
+          let did = true;
+          if (/center|middle/.test(w)) { draft.picZoom = 100; draft.picX = 50; draft.picY = 50; }
+          else if (/big|closer|zoom in/.test(w)) draft.picZoom = Math.min(250, draft.picZoom + 15);
+          else if (/small|zoom out/.test(w)) draft.picZoom = Math.max(50, draft.picZoom - 15);
+          else if (/left/.test(w)) nudge('picX', -20); else if (/right/.test(w)) nudge('picX', 20);
+          else if (/up/.test(w)) nudge('picY', -20); else if (/down/.test(w)) nudge('picY', 20);
+          else if (/fill/.test(w)) { draft.picFit = 'fill'; draft.picZoom = 100; }
+          else if (/fit|whole/.test(w)) { draft.picFit = 'fit'; draft.picZoom = 100; draft.picX = 50; draft.picY = 50; }
+          else did = false;
+          if (did) done.push(`picture: ${w}`); else no.push('picture can be center, bigger, smaller, left, right, up, down, fill the card, or show the whole picture');
+        }
+      }
+      if (has('behind_color')) pick(picBackgrounds.map((b, i) => ({id: b, name: picBgNames[i]})), p.behind_color, 'color behind the picture', b => { draft.picBg = b.id; });
+      if (has('brightness')) { const w = plain(p.brightness); draft.bright = /normal|reset|regular|original/.test(w) ? 0 : Math.min(50, Math.max(-50, draft.bright + (/dark|dim/.test(w) ? -12 : 12))); done.push(draft.bright ? `brightness: ${draft.bright > 0 ? 'brighter' : 'darker'} (${draft.bright})` : 'brightness: normal'); }
+      if (has('trim')) { if (/^(no|none|remove|off)/.test(plain(p.trim))) { draft.trim = ''; done.push('trim: taken off'); } else pick(trims.slice(1), p.trim, 'trim', t => { draft.trim = t.id; }); }
+      if (has('music')) {
+        if (/^(no|none|remove|off|stop)/.test(plain(p.music))) { $('remove-sound').click(); done.push('music: taken off'); }
+        else { const tune = findBy(music, p.music, 'name', 'file'); if (tune) { try { await useMusic(tune); done.push(`music: ${tune.name}`); } catch { no.push('the music could not open'); } } else no.push(`no music called "${p.music}" (choices: ${music.map(m => m.name).join(', ')})`); }
+      }
+      if (has('mama_picture')) { draft.mama = !/^(no|off|remove|false|take)/.test(plain(p.mama_picture)); done.push(draft.mama ? "Mama's picture: on the card" : "Mama's picture: taken off"); }
+      if (!done.length && !no.length) return {ok: false, result: 'Nothing was asked for. Say what to change.'};
+      render(); save();
+      $('card-stage').scrollIntoView({block: 'nearest', behavior: 'smooth'});
+      if (done.length) say('card-status', `Mama changed your card. ${done.join('. ')}.`);
+      return {ok: done.length > 0, result: `${done.length ? `Changed: ${done.join('; ')}.` : 'Nothing changed.'}${no.length ? ` Could not do: ${no.join('; ')}.` : ''}`};
+    },
+    // Saves the card and brings up the page with Save to My Device and Send. The last tap belongs to the person: phones and computers require it.
+    async finishCard() {
+      closeDrawer();
+      if (phoneSave.open) return {ok: true, result: 'The saved page is already on the screen. They tap Save to My Device or Send.'};
+      if ($('send-card').disabled) return {ok: true, result: 'The card is still being made. The saved page comes up by itself.'};
+      showStep(4);
+      const moving = !!(draft.sound || mamaReady());
+      if (moving && navigator.userActivation && !navigator.userActivation.hasBeenActive && window.parent === window) return {ok: false, result: 'Ask them to tap Send My Card. The card has music, so it needs their tap to start.'};
+      finishCard($('send-card'));
+      return {ok: true, result: moving ? 'The card has sound, so it is being made into a video card. It takes about as long as the music plays. They keep the page open. Then a page comes up that says the card is saved, and they tap Send to pick who gets it, or Save to My Device.' : 'The card is being saved. In a moment a page comes up that says so, and they tap Send to pick who gets it, or Save to My Device.'};
+    },
     goToStep(name) {
+      closeDrawer(); // so the card is in view
       const n = stepNames.findIndex(s => plain(s) === plain(name)) + 1;
       if (!n) return {ok: false, result: `No step called "${name}". Steps: ${stepNames.join(', ')}.`};
       showStep(n);
       const help = {
         Picture: 'Here they can pick a background color, choose one of Mama\'s pictures, or upload their own photo.',
         Words: 'Here they can type a title and message, or tap one of Mama\'s Sayings.',
-        Sound: 'Here they can add their own music or record their own voice, or have Mama read the card.',
-        Send: 'Here they tap Send My Card to save it to their phone or text it to someone.'
+        Sound: 'Here they can pick Inspirational Music, add their own music or record their own voice, or have Mama read the card.',
+        Send: 'Here they tap Send My Card. The card is saved in My Cards, then a page comes up with two choices: Save to My Device, or Send.'
       };
       return {ok: true, result: `The ${stepNames[n - 1]} step is open. ${help[stepNames[n - 1]]}`};
     }
   };
+  const HANDS_OFF = 'The visitor is working on the card with their own hands right now, so nothing was changed. Do not try again yet. Let them work, and stay quiet until they talk to you.';
+  const HELD = 'The visitor tapped "Let me do it," so nothing was changed. They want to work on the card themselves. If they ask you to make a change, tell them to tap "Mama, help me" under the card first.';
+  window.MamaCard = {options: mamaCard.options};
+  ['openSection', 'setStyle', 'setPicture', 'setMessage', 'editCard', 'finishCard', 'goToStep'].forEach(name => {
+    window.MamaCard[name] = async (...given) => {
+      if (personHasIt()) return {ok: false, result: holding ? HELD : HANDS_OFF};
+      mamaBusy++;
+      try { const answer = await mamaCard[name](...given); if (!$('write-box').hidden) { $('write-title').value = draft.title; $('write-message').value = draft.message; } return answer; }
+      finally { mamaBusy--; }
+    };
+  });
+  // While Mama is talking, one button under the card switches who is doing the work.
+  function showHold() {
+    const live = mamaState === 'listening' || mamaState === 'speaking';
+    if (!live) holding = false;
+    $('take-over').hidden = !live; $('take-over').setAttribute('aria-pressed', String(holding));
+    $('take-over').textContent = holding ? '💛 Mama, help me' : '✋ Let me do it';
+  }
+  $('take-over').addEventListener('click', () => {
+    holding = !holding; const m = mamaTalk();
+    if (holding) { if (m) { m.hush(); m.tell('The visitor tapped "Let me do it." They are working on the card by hand. Stop, do not change the card, and stay quiet until they talk to you.'); } say('card-status', "It's all yours. Mama is still here if you want to talk."); }
+    else { lastTouch = 0; if (m) m.tell(`The visitor tapped "Mama, help me." You can change the card again when they ask. The card now: ${JSON.stringify(mamaCard.options().card)}`); say('card-status', 'Mama can help with the card again. Tell her what you want.'); }
+    showHold();
+  });
+  window.addEventListener('mama-state', e => { mamaState = e.detail; showHold(); });
+  document.querySelector('.design-panel').addEventListener('input', e => { if (e.isTrusted) handsOn(); });
 })();

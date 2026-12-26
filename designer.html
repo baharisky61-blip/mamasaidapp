@@ -6,10 +6,11 @@
 <meta name="description" content="Design a Mama Said card that speaks from the heart.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Dancing+Script:wght@500;600&family=Playfair+Display:ital,wght@0,500;1,500&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="studio-palette.css"><link rel="stylesheet" href="designer.css?v=mama3">
-<script src="voice-config.js?v=4"></script>
+<link rel="stylesheet" href="studio-palette.css"><link rel="stylesheet" href="designer.css?v=clear1">
+<script src="voice-config.js?v=clear1"></script>
 <script src="account.js"></script>
-<script src="designer.js?v=signin4" defer></script>
+<script src="ready-cards.js?v=clear1"></script>
+<script src="designer.js?v=clear1" defer></script>
 </head>
 <body>
 <a class="skip-link" href="#card-title">Skip to card design</a>
@@ -21,6 +22,7 @@
     <a href="#card-title" aria-current="page">Create</a>
     <button type="button" class="nav-link" data-open="my-cards">My Cards</button>
     <a href="signin.html" data-account hidden>Sign In</a>
+    <button type="button" class="nav-link" data-open="ready-made">Ready-Made Cards</button>
     <button type="button" class="nav-link" data-open="occasions">Occasions</button>
     <a href="#suggestions-title">Inspiration</a>
     <a href="index.html#how-mama-helps">About Mama</a>
@@ -57,6 +59,8 @@
       <button type="button" data-goto="4"><b>4</b>Send</button>
     </nav>
 
+    <button type="button" class="ready-banner" data-open="ready-made"><img src="assets/ready/paradise-earth-small.jpg" alt="" width="64" height="96"><span><strong>Ready-Made Cards</strong>Already made, with music and video. Just pick one and send it.</span></button>
+
     <!-- Step 1: Picture -->
     <div class="step" data-step="1" role="group" aria-labelledby="step1-title">
       <h3 id="step1-title" class="step-title">Step 1: Pick your picture</h3>
@@ -86,6 +90,13 @@
 
       <h4>Or a plain background</h4>
       <div class="style-tiles" role="radiogroup" aria-label="Background and style" id="style-tiles"></div>
+
+      <h4>Brighter or darker</h4>
+      <div class="slider-row"><label for="card-bright">Darker to brighter</label><input type="range" id="card-bright" min="-50" max="50" step="2" value="0"></div>
+      <button type="button" class="outline" id="bright-reset">Back to normal</button>
+
+      <h4>Add a trim</h4>
+      <div class="trim-row" id="trim-row" role="group" aria-label="Trim around the card"></div>
 
       <label class="check"><input type="checkbox" id="show-mama"> Put Mama's picture on my card</label>
     </div>
@@ -148,6 +159,10 @@
     <div class="step" data-step="3" role="group" aria-labelledby="step3-title" hidden>
       <h3 id="step3-title" class="step-title">Step 3: Add music or Mama's voice <span class="optional">(optional)</span></h3>
       <p class="hint">You can skip this step. Your card is lovely without sound too.</p>
+      <h4 id="music-title">Inspirational Music</h4>
+      <p class="hint">Listen first, then tap Use this.</p>
+      <ul class="music-list" id="music-list"></ul>
+      <h4>Or add your own</h4>
       <div class="file-row">
         <span class="file-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></span>
         <label class="file-button" for="card-sound">Upload Music</label>
@@ -173,6 +188,7 @@
       <h3 id="step4-title" class="step-title">Step 4: Save and send</h3>
       <button type="button" class="primary send-card" id="send-card">📤 Send My Card</button>
       <p class="send-hint" id="send-hint">Sends your card as a picture.</p>
+      <button type="button" class="outline wide" data-print-card>🖨️ Print My Card</button>
       <button type="button" class="outline wide" id="save-to-my-cards">💛 Save to My Cards</button>
       <p class="status" id="save-card-status" role="status" aria-live="polite"></p>
       <div class="card-links">
@@ -185,7 +201,7 @@
         </details>
       </div>
       <div class="panel-footer">
-        <button type="button" class="outline restart" id="start-over">Start a New Card</button>
+        <button type="button" class="outline restart" id="start-over">Start Another Card</button>
         <p class="lock-note"><span aria-hidden="true">🔒</span> The card you're working on stays in this browser until you clear your data.</p>
       </div>
     </div>
@@ -201,6 +217,7 @@
   <section class="card-area" aria-label="Your card">
     <div class="card-stage" id="card-stage">
       <article id="card" class="card" aria-label="Card preview">
+        <div class="card-light" id="card-light" aria-hidden="true"></div>
         <div class="card-scrim" aria-hidden="true"></div>
         <div class="card-words">
           <p class="card-top" id="card-top"></p>
@@ -211,14 +228,33 @@
         </div>
         <img id="card-mama" class="card-mama" src="mama.jpg" alt="" hidden>
         <span class="card-signature">Mama Said</span>
+        <div class="card-trim" id="card-trim" aria-hidden="true" hidden><i></i></div>
         <button type="button" class="card-sound-chip" id="card-sound-chip" hidden aria-label="Play the card's sound">▶ Play sound</button>
       </article>
+    </div>
+    <div class="hand-tools" role="group" aria-label="Change the card by hand">
+      <button type="button" class="hand take-over" id="take-over" aria-pressed="false" hidden>✋ Let me do it</button>
+      <span id="picture-quick" class="picture-quick" hidden>
+        <button type="button" class="hand" id="pic-smaller" aria-label="Make the picture smaller">− Smaller</button>
+        <button type="button" class="hand" id="pic-center-quick" aria-label="Center the picture">Center</button>
+        <button type="button" class="hand" id="pic-bigger" aria-label="Make the picture bigger">+ Bigger</button>
+      </span>
+      <button type="button" class="hand" id="write-open" aria-expanded="false" aria-controls="write-box">✏️ Write on it</button>
+      <p class="hand-tip">Drag the picture or the words to move them. Tap the words to change them.</p>
+    </div>
+    <div class="write-box" id="write-box" hidden>
+      <label for="write-title">Title</label>
+      <input id="write-title" type="text" maxlength="80" autocomplete="off">
+      <label for="write-message">Message</label>
+      <textarea id="write-message" maxlength="500" rows="3"></textarea>
+      <button type="button" class="primary wide" id="write-done">Done</button>
     </div>
     <div class="card-tools">
       <button type="button" class="round arrow" id="previous-picture" aria-label="Previous picture"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/><path d="M8 12h12"/></svg></button>
       <button type="button" class="tool" id="zoom-card"><span class="round"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4M11 8v6M8 11h6"/></svg></span>Zoom</button>
       <button type="button" class="tool" id="fit-card"><span class="round"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><rect x="8" y="8" width="8" height="8" rx="1"/></svg></span>Fit</button>
       <button type="button" class="tool voice-only" id="hear-mama"><span class="round"><svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg></span><span id="hear-mama-label">Hear Mama</span></button>
+      <button type="button" class="tool" data-clear-card><span class="round"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg></span>Clear Card</button>
       <button type="button" class="round arrow" id="next-picture" aria-label="Next picture"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/><path d="M16 12H4"/></svg></button>
     </div>
     <p id="card-status" class="status center" role="status" aria-live="polite"></p>
@@ -240,6 +276,7 @@
         <blockquote id="suggestion-words"></blockquote>
         <button type="button" class="primary wide" id="add-suggestion">Add to my card</button>
       </div>
+      <button type="button" class="outline wide clear-card" data-clear-card>Clear Card</button>
     </section>
   </aside>
 </main>
@@ -252,16 +289,20 @@
   <div id="drawer-body" class="drawer-body"></div>
 </dialog>
 
-<!-- Phone save screen -->
-<dialog id="phone-save" class="phone-save" aria-labelledby="phone-save-title">
-  <h2 id="phone-save-title">Save your card</h2>
-  <button type="button" class="primary wide" id="phone-share">Save or Send My Card</button>
-  <p id="phone-save-help"></p>
-  <a id="phone-save-download" class="outline wide" hidden>Download it instead</a>
+<!-- After a card is saved: two choices, nothing else -->
+<dialog id="phone-save" class="phone-save" aria-labelledby="phone-save-title" aria-describedby="phone-save-lead">
+  <button type="button" class="close-x" id="phone-save-done" aria-label="Close">✕</button>
+  <h2 id="phone-save-title" tabindex="-1" autofocus>Your card has been saved.</h2>
+  <p id="phone-save-lead">Please save it to your device, or send it.</p>
   <img id="phone-save-image" alt="Your finished Mama Said card">
   <video id="phone-save-video" controls playsinline hidden></video>
-  <button type="button" class="outline wide" id="phone-keep">💛 Save to My Cards</button>
-  <button type="button" class="outline wide" id="phone-save-done">Done</button>
+  <div class="two-choices">
+    <button type="button" class="primary" id="save-device">Save to My Device</button>
+    <button type="button" class="primary" id="send-out">Send</button>
+    <button type="button" class="outline" data-print-card>🖨️ Print</button>
+    <button type="button" class="outline" id="start-another">Start Another Card</button>
+  </div>
+  <p id="phone-save-help" role="status" aria-live="polite"></p>
 </dialog>
 </body>
 </html>
