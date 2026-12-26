@@ -36,11 +36,7 @@
     {group:'Just Because', title:'Just Because', message:"No reason. Just because. I appreciate you, baby. Celebrate you."},
     {group:'Just Because', title:'Stay Humble', message:"Stay humble, keep your energy right, and protect your boundaries. You're doing better than you think."}
   ];
-  // Finished cards that are ready to send, each with a moving card (video with music) and a still card.
-  // To add one: put NAME.mp4, NAME.jpg and NAME-small.jpg in assets/ready, then add a line here.
-  const readyMade = [
-    {group:'Inspirational Cards', file:'paradise-earth', name:'Paradise Earth', words:'When I picture forever on a paradise earth, I picture you there with me. Inspired by Psalm 37:29.'}
-  ];
+  const readyMade = window.MAMA_READY_CARDS || []; // the list lives in ready-cards.js
   const suggestions = [
     {name:'Encouragement', words:"Honey, you got all that experience. There's got to be something in there you can do. Your brain already knows what you need. But first, you have to accept that you need it."},
     {name:'Proud of You', words:"Let your light shine, baby! Look what you were able to do. I'm so proud of you, and I'm so thankful."},
@@ -500,6 +496,7 @@
   function readyItem(c) {
     const src = `assets/ready/${c.file}`;
     const li = item(`<h3>${esc(c.name)}</h3><video class="ready-video" controls playsinline preload="none" poster="${src}-small.jpg" src="${src}.mp4" aria-label="${esc(c.name)}, a moving card with music. ${esc(c.words)}"></video><div class="ready-actions"><button type="button" class="primary wide">Send the Moving Card</button><button type="button" class="outline wide">Send the Still Card</button></div><p class="status" role="status" aria-live="polite"></p>`);
+    li.dataset.ready = c.file;
     const video = li.querySelector('video'), buttons = li.querySelectorAll('button'), status = li.querySelector('.status');
     const send = async moving => {
       video.pause(); buttons.forEach(b => { b.disabled = true; }); status.textContent = 'Getting your card ready…';
@@ -1003,17 +1000,47 @@
     return list.find(x => keys.some(k => plain(x[k]) === w))
       || list.find(x => keys.some(k => plain(x[k]).includes(w) || w.includes(plain(x[k]))));
   };
+  // The parts of the card page Mama can open for someone.
+  const sectionNames = {
+    'ready-made': ['Ready-Made Cards', 'These are finished cards with music and video. They press play to watch one, then tap "Send the Moving Card" or "Send the Still Card."'],
+    inspiration: ['Inspiration', "These are Mama's Suggestions, ideas for words. They tap one, then tap Add to my card."],
+    occasions: ['Occasions', 'These are cards with the words already written. They tap Use This Card.'],
+    sayings: ["Mama's Sayings", 'These are the 99 sayings. They tap Add to Card.'],
+    pictures: ['Card Pictures', 'These are all the pictures. They tap one to put it on the card.'],
+    'my-cards': ['My Cards', 'These are the cards they saved.']
+  };
   window.MamaCard = {
+    async openSection(wanted, cardName) {
+      const w = plain(wanted);
+      let key = Object.keys(sectionNames).find(k => plain(k) === w || plain(sectionNames[k][0]) === w);
+      if (!key && /ready|pre ?made|already made|finished/.test(w)) key = 'ready-made';
+      if (!key) key = Object.keys(sectionNames).find(k => w && (plain(sectionNames[k][0]).includes(w) || w.includes(plain(k))));
+      if (!key) return {ok: false, result: `No section called "${wanted}". Sections: ${Object.values(sectionNames).map(x => x[0]).join(', ')}.`};
+      if (key === 'inspiration') { closeDrawer(); $('suggestions-title').scrollIntoView({block: 'center', behavior: 'smooth'}); return {ok: true, result: `${sectionNames[key][0]} is on the screen. ${sectionNames[key][1]} Ideas: ${suggestions.map(x => x.name).join(', ')}.`}; }
+      await openDrawer(key, null, document.querySelector(`[data-open="${key}"]`));
+      let extra = '';
+      if (key === 'ready-made') {
+        extra = ` Cards here: ${readyMade.map(c => `${c.name} (${c.group})`).join(', ')}.`;
+        const one = cardName && findBy(readyMade, cardName, 'name');
+        if (one) { const el = document.querySelector(`[data-ready="${one.file}"]`); if (el) el.scrollIntoView({block: 'start', behavior: 'smooth'}); extra += ` ${one.name} is showing.`; }
+      }
+      return {ok: true, result: `${sectionNames[key][0]} is open. ${sectionNames[key][1]}${extra}`};
+    },
     options() {
       return {
         backgrounds: styles.map(s => s.name),
         pictures: cardPictures.map(p => p.name),
+        readyMadeCards: readyMade.map(c => ({name: c.name, group: c.group, words: c.words})),
+        inspiration: suggestions.map(x => x.name),
+        occasions: [...new Set(quickCards.map(q => q.group))],
+        sections: Object.keys(sectionNames).map(k => sectionNames[k][0]),
         steps: stepNames,
         currentStep: stepNames[step - 1],
         card: {title: draft.title, message: draft.message, background: draft.image ? '' : (styles.find(s => s.id === draft.style) || {}).name, picture: draft.image ? draft.imageName : ''}
       };
     },
-    setStyle(wanted) {
+    setStyle(wanted) { closeDrawer(); // so the card is in view
+     
       const style = findBy(styles, wanted, 'name', 'id');
       if (!style) return {ok: false, result: `No background called "${wanted}". Choices: ${styles.map(s => s.name).join(', ')}.`};
       showStep(1);
@@ -1021,14 +1048,16 @@
       setImageURL(); save(); say('card-status', `${style.name} is on your card.`);
       return {ok: true, result: `The ${style.name} background is now on the card.`};
     },
-    async setPicture(wanted) {
+    async setPicture(wanted) { closeDrawer(); // so the card is in view
+     
       const picture = findBy(cardPictures, wanted, 'name', 'file');
       if (!picture) return {ok: false, result: `No picture called "${wanted}". Use get_card_options for the list of picture names.`};
       showStep(1);
       await usePicture(cardPictures.indexOf(picture));
       return {ok: draft.imageName === picture.name, result: draft.imageName === picture.name ? `The ${picture.name} picture is now on the card.` : 'That picture could not load. Ask the customer to try another.'};
     },
-    setMessage(message, title) {
+    setMessage(message, title) { closeDrawer(); // so the card is in view
+     
       const words = String(message || '').trim().slice(0, 500), heading = String(title || '').trim().slice(0, 80);
       if (!words && !heading) return {ok: false, result: 'Nothing to write. Ask the customer what they want the card to say.'};
       showStep(2);
@@ -1038,7 +1067,8 @@
       save(); say('card-status', words ? 'Mama wrote your message on the card.' : 'Mama put your title on the card.');
       return {ok: true, result: `The card's title is "${draft.title || '(none)'}" and its message is "${draft.message || '(none yet)'}".`};
     },
-    goToStep(name) {
+    goToStep(name) { closeDrawer(); // so the card is in view
+     
       const n = stepNames.findIndex(s => plain(s) === plain(name)) + 1;
       if (!n) return {ok: false, result: `No step called "${name}". Steps: ${stepNames.join(', ')}.`};
       showStep(n);
