@@ -37,6 +37,7 @@
     {group:'Just Because', title:'Stay Humble', message:"Stay humble, keep your energy right, and protect your boundaries. You're doing better than you think."}
   ];
   const readyMade = window.MAMA_READY_CARDS || []; // the list lives in ready-cards.js
+  const music = window.MAMA_MUSIC || []; // Inspirational Music, same file
   const suggestions = [
     {name:'Encouragement', words:"Honey, you got all that experience. There's got to be something in there you can do. Your brain already knows what you need. But first, you have to accept that you need it."},
     {name:'Proud of You', words:"Let your light shine, baby! Look what you were able to do. I'm so proud of you, and I'm so thankful."},
@@ -52,7 +53,7 @@
 
   /* ---------- Draft ---------- */
   const fresh = () => ({version:3, title:'A note for you', message:'', closing:'Love,', signName:'', style:'lotus', image:null, imageName:'', pictureIndex:-1, art:false, ink:'dark', size:'normal', place:'bottom', wordX:0, wordY:0, mama:false, sound:null, soundName:'', soundKind:'',
-    font:'script', color:'', picFit:'fill', picZoom:100, picX:100, picY:50, picBg:'#fbf6ec', volume:100});
+    font:'script', color:'', picFit:'fill', picZoom:100, picX:100, picY:50, picBg:'#fbf6ec', volume:100, bright:0, trim:''});
   const fonts = [
     {id:'script', name:'Fancy script', sample:"'Great Vibes',cursive"},
     {id:'classic', name:'Classic', sample:"'Cormorant Garamond',Georgia,serif"},
@@ -69,6 +70,17 @@
     {id:'red', name:'Deep red', hex:'#7d1128', tone:'dark'}
   ];
   const picBackgrounds = ['#fbf6ec','#ffffff','#111111','#0b2f4a','#d8b46a','#6e1022','#f3d6d2'];
+  const picBgNames = ['Cream','White','Black','Deep blue','Gold','Burgundy','Blush'];
+  const trims = [
+    {id:'', name:'No trim'},
+    {id:'gold', name:'Gold line', color:'#c99a45'},
+    {id:'gold-double', name:'Double gold', color:'#c99a45'},
+    {id:'gold-wide', name:'Wide gold', color:'#c99a45'},
+    {id:'white', name:'White line', color:'#ffffff'},
+    {id:'white-wide', name:'Wide white', color:'#ffffff'},
+    {id:'blue', name:'Deep blue', color:'#0b4057'},
+    {id:'burgundy', name:'Burgundy', color:'#6e1022'}
+  ];
   let draft = fresh();
   let db = null;
   const MAX_IMAGE = 10 * 1024 * 1024, MAX_SOUND = 15 * 1024 * 1024;
@@ -116,6 +128,7 @@
       d.picZoom = num(value.picZoom, 50, 250, 100); d.picX = num(value.picX, 0, 100, 100); d.picY = num(value.picY, 0, 100, 50);
       d.volume = num(value.volume, 10, 100, 100);
       if (picBackgrounds.includes(value.picBg)) d.picBg = value.picBg;
+      d.bright = num(value.bright, -50, 50, 0); if (trims.some(t => t.id === value.trim)) d.trim = value.trim;
       if (['left','right','bottom'].includes(value.place)) d.place = value.place;
       d.wordX = num(value.wordX, -100, 100, 0); d.wordY = num(value.wordY, -100, 100, 0);
       if (value.sound instanceof Blob && value.sound.size <= MAX_SOUND) { d.sound = value.sound; d.soundName = String(value.soundName || 'Your sound'); d.soundKind = value.soundKind === 'voice' ? 'voice' : 'music'; }
@@ -205,6 +218,13 @@
     const wc = wordColors.find(c => c.id === draft.color && c.id);
     card.style.setProperty('--wc', wc ? wc.hex : '');
     card.className = ['card', `ink-${draft.ink}`, `size-${draft.size}`, `place-${draft.place}`, `font-${draft.font}`, wc ? `wc wc-${wc.tone}` : '', !picture && style.full ? 'full-style' : '', picture ? 'has-picture' : '', picture && draft.art ? 'art-card' : ''].join(' ').replace(/\s+/g, ' ').trim();
+    // Brighter or darker, and the trim. Both are plain layers on the card, so the saved picture and video match the screen.
+    $('card-light').style.background = draft.bright ? `rgba(${draft.bright > 0 ? '255,255,255' : '0,0,0'},${(Math.abs(draft.bright) / 100).toFixed(2)})` : 'none';
+    const trim = trims.find(t => t.id === draft.trim) || trims[0];
+    $('card-trim').hidden = !trim.id; $('card-trim').className = `card-trim ${trim.id ? 'trim-' + trim.id : ''}`; $('card-trim').style.color = trim.color || '';
+    $('card-bright').value = draft.bright;
+    document.querySelectorAll('.trim-pick').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.trim === draft.trim)));
+    document.querySelectorAll('.tune').forEach(li => { const on = !!draft.sound && draft.soundName === `${li.dataset.name}.mp3`; li.classList.toggle('on', on); li.querySelector('.tune-use').textContent = on ? 'On your card' : 'Use this'; });
     $('picture-controls').hidden = !picture; $('picture-quick').hidden = !picture;
     document.querySelectorAll('[data-fit]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.fit === draft.picFit)));
     $('pic-zoom').value = draft.picZoom; $('pic-x').value = draft.picX; $('pic-y').value = draft.picY;
@@ -398,6 +418,15 @@
   })();
   document.querySelectorAll('[data-place]').forEach(b => b.addEventListener('click', () => { draft.place = b.dataset.place; draft.wordX = 0; draft.wordY = 0; if (draft.image && !draft.art) setImageURL(true); save(); }));
 
+  $('card-bright').addEventListener('input', e => { draft.bright = Number(e.target.value); save(); });
+  $('bright-reset').addEventListener('click', () => { draft.bright = 0; save(); });
+  trims.forEach(t => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'trim-pick'; b.dataset.trim = t.id; b.setAttribute('aria-pressed', 'false');
+    const box = document.createElement('i'); box.className = t.id ? `trim-sample trim-${t.id}` : 'trim-sample'; box.style.color = t.color || ''; box.append(document.createElement('i'));
+    b.append(box, document.createTextNode(t.name)); b.addEventListener('click', () => { draft.trim = t.id; save(); });
+    $('trim-row').append(b);
+  });
+
   styles.forEach(style => {
     const tile = document.createElement('button');
     tile.type = 'button'; tile.className = 'style-tile'; tile.dataset.style = style.id;
@@ -471,6 +500,26 @@
     });
     ['play','pause','ended','emptied'].forEach(ev => player.addEventListener(ev, label));
   })();
+  // Inspirational Music: listen first, then put it on any card.
+  async function useMusic(tune) {
+    const r = await fetch(`assets/music/${tune.file}.mp3`); if (!r.ok) throw Error('music');
+    draft.sound = new Blob([await r.arrayBuffer()], {type: 'audio/mpeg'}); draft.soundName = `${tune.name}.mp3`; draft.soundKind = 'music';
+    setSound(); save();
+  }
+  const listen = new Audio(); let listening = null;
+  const stopListening = () => { listen.pause(); if (listening) { listening.textContent = '\u25B6 Listen'; listening = null; } };
+  listen.addEventListener('ended', stopListening);
+  music.forEach(tune => {
+    const li = document.createElement('li'); li.className = 'tune'; li.dataset.name = tune.name;
+    li.innerHTML = `<span class="tune-name"><strong></strong><small></small></span><button type="button" class="outline tune-play">\u25B6 Listen</button><button type="button" class="primary tune-use">Use this</button>`;
+    li.querySelector('strong').textContent = tune.name; li.querySelector('small').textContent = tune.feel;
+    const [play, use] = li.querySelectorAll('button');
+    play.setAttribute('aria-label', `Listen to ${tune.name}`); 
+    play.addEventListener('click', () => { const same = listening === play; stopListening(); if (same) return; $('sound-player').pause(); listen.src = `assets/music/${tune.file}.mp3`; listening = play; play.textContent = '\u275A\u275A Stop'; listen.play().catch(stopListening); });
+    use.addEventListener('click', async () => { stopListening(); try { await useMusic(tune); say('sound-status', `${tune.name} is on your card. It plays when you send it.`); } catch { say('sound-status', 'That music could not open just now. Please try again.'); } });
+    $('music-list').append(li);
+  });
+
   let recorder = null, recordTimer = null;
   $('record-voice').addEventListener('click', async () => {
     const button = $('record-voice');
@@ -952,7 +1001,8 @@
     button.disabled = true; say('card-status', 'Getting your video card ready…');
     let timer = null, drawTimer = null, cleanup = () => {}, failed = false;
     try {
-      await audio.resume();
+      await Promise.race([audio.resume(), new Promise(ok => setTimeout(ok, 2500))]);
+      if (audio.state !== 'running') throw Error('sound');
       const music = draft.sound ? await audio.decodeAudioData(await draft.sound.arrayBuffer()) : null;
       const textNow = cardWords();
       const mama = (voiceCache.blob && voiceCache.text === textNow) ? await audio.decodeAudioData(await voiceCache.blob.arrayBuffer()).catch(() => null) : null;
@@ -1110,6 +1160,7 @@
     occasions: ['Occasions', 'These are cards with the words already written. They tap Use This Card.'],
     sayings: ["Mama's Sayings", 'These are the 99 sayings. They tap Add to Card.'],
     pictures: ['Card Pictures', 'These are all the pictures. They tap one to put it on the card.'],
+    music: ['Inspirational Music', 'These are short pieces of music for any card. They tap Listen, then tap Use this. Or you can put one on for them with edit_card.'],
     'my-cards': ['My Cards', 'These are the cards they saved.']
   };
   const mamaCard = {
@@ -1120,6 +1171,7 @@
       if (!key) key = Object.keys(sectionNames).find(k => w && (plain(sectionNames[k][0]).includes(w) || w.includes(plain(k))));
       if (!key) return {ok: false, result: `No section called "${wanted}". Sections: ${Object.values(sectionNames).map(x => x[0]).join(', ')}.`};
       if (key === 'inspiration') { closeDrawer(); $('suggestions-title').scrollIntoView({block: 'center', behavior: 'smooth'}); return {ok: true, result: `${sectionNames[key][0]} is on the screen. ${sectionNames[key][1]} Ideas: ${suggestions.map(x => x.name).join(', ')}.`}; }
+      if (key === 'music') { closeDrawer(); showStep(3); $('music-title').scrollIntoView({block: 'center', behavior: 'smooth'}); return {ok: true, result: `${sectionNames[key][0]} is on the screen. ${sectionNames[key][1]} Music: ${music.map(m => `${m.name} (${m.feel})`).join(', ')}.`}; }
       await openDrawer(key, null, document.querySelector(`[data-open="${key}"]`));
       let extra = '';
       if (key === 'ready-made') {
@@ -1135,11 +1187,15 @@
         pictures: cardPictures.map(p => p.name),
         readyMadeCards: readyMade.map(c => ({name: c.name, group: c.group, words: c.words})),
         inspiration: suggestions.map(x => x.name),
+        inspirationalMusic: music.map(m => ({name: m.name, feel: m.feel})),
+        fonts: fonts.map(f => f.name), wordColors: wordColors.map(c => c.name), trims: trims.map(t => t.name), colorsBehindPicture: picBgNames,
         occasions: [...new Set(quickCards.map(q => q.group))],
         sections: Object.keys(sectionNames).map(k => sectionNames[k][0]),
         steps: stepNames,
         currentStep: stepNames[step - 1],
-        card: {title: draft.title, message: draft.message, background: draft.image ? '' : (styles.find(s => s.id === draft.style) || {}).name, picture: draft.image ? draft.imageName : ''}
+        card: {title: draft.title, message: draft.message, background: draft.image ? '' : (styles.find(s => s.id === draft.style) || {}).name, picture: draft.image ? draft.imageName : '',
+          signed: draft.signName ? `${draft.closing} ${draft.signName}` : '', font: (fonts.find(f => f.id === draft.font) || {}).name, wordSize: draft.size === 'normal' ? 'medium' : draft.size, wordColor: (wordColors.find(c => c.id === draft.color) || {}).name,
+          trim: (trims.find(t => t.id === draft.trim) || {}).name, brightness: draft.bright, music: draft.sound ? draft.soundName.replace(/\.mp3$/, '') : ''}
       };
     },
     setStyle(wanted) {
@@ -1170,6 +1226,65 @@
       save(); say('card-status', words ? 'Mama wrote your message on the card.' : 'Mama put your title on the card.');
       return {ok: true, result: `The card's title is "${draft.title || '(none)'}" and its message is "${draft.message || '(none yet)'}".`};
     },
+    // Everything a person can change by hand, Mama can change too. She sends only what they asked for.
+    async editCard(p) {
+      closeDrawer();
+      const done = [], no = [];
+      const pick = (list, wanted, what, use) => { const x = findBy(list, wanted, 'name', 'id'); if (x) { use(x); done.push(`${what}: ${x.name}`); } else no.push(`no ${what} called "${wanted}" (choices: ${list.map(i => i.name).join(', ')})`); };
+      const has = k => p[k] !== undefined && p[k] !== null && String(p[k]).trim() !== '';
+      if (has('font')) pick(fonts, p.font, 'writing style', f => { draft.font = f.id; });
+      if (has('word_color')) pick(wordColors, p.word_color, 'word color', c => { draft.color = c.id; });
+      if (has('word_size')) {
+        const order = ['small', 'normal', 'large'], w = plain(p.word_size), now = order.indexOf(draft.size);
+        const n = /big|up|larger/.test(w) ? now + 1 : /smaller|down/.test(w) ? now - 1 : /medium|normal|regular/.test(w) ? 1 : /small/.test(w) ? 0 : /large/.test(w) ? 2 : now;
+        if (n > 2) no.push('the words are already as big as they go'); else if (n < 0) no.push('the words are already as small as they go');
+        else { draft.size = order[n]; done.push(`word size: ${['small', 'medium', 'large'][n]}`); }
+      }
+      if (has('words_place')) { const w = plain(p.words_place), place = ['left', 'right', 'bottom'].find(x => w.includes(x)); if (place) { draft.place = place; draft.wordX = 0; draft.wordY = 0; done.push(`words: ${place}`); if (draft.image && !draft.art) setImageURL(true); } else no.push('words can go left, right or bottom'); }
+      if (has('sign_name')) { draft.signName = String(p.sign_name).trim().slice(0, 40); $('card-name').value = draft.signName; done.push(`signed: ${draft.signName}`); }
+      if (has('closing')) { draft.closing = String(p.closing).trim().slice(0, 40); $('card-closing').value = draft.closing; done.push(`closing: ${draft.closing}`); }
+      if (has('picture')) {
+        const w = plain(p.picture);
+        if (!draft.image) no.push('there is no picture on the card yet, only a background');
+        else {
+          const nudge = (key, by) => { makeRoom(); const z = pictureSize(), over = key === 'picX' ? z.W > z.w : z.H > z.h; draft[key] = Math.min(100, Math.max(0, draft[key] + (over ? -by : by))); };
+          let did = true;
+          if (/center|middle/.test(w)) { draft.picZoom = 100; draft.picX = 50; draft.picY = 50; }
+          else if (/big|closer|zoom in/.test(w)) draft.picZoom = Math.min(250, draft.picZoom + 15);
+          else if (/small|zoom out/.test(w)) draft.picZoom = Math.max(50, draft.picZoom - 15);
+          else if (/left/.test(w)) nudge('picX', -20); else if (/right/.test(w)) nudge('picX', 20);
+          else if (/up/.test(w)) nudge('picY', -20); else if (/down/.test(w)) nudge('picY', 20);
+          else if (/fill/.test(w)) { draft.picFit = 'fill'; draft.picZoom = 100; }
+          else if (/fit|whole/.test(w)) { draft.picFit = 'fit'; draft.picZoom = 100; draft.picX = 50; draft.picY = 50; }
+          else did = false;
+          if (did) done.push(`picture: ${w}`); else no.push('picture can be center, bigger, smaller, left, right, up, down, fill the card, or show the whole picture');
+        }
+      }
+      if (has('behind_color')) pick(picBackgrounds.map((b, i) => ({id: b, name: picBgNames[i]})), p.behind_color, 'color behind the picture', b => { draft.picBg = b.id; });
+      if (has('brightness')) { const w = plain(p.brightness); draft.bright = /normal|reset|regular|original/.test(w) ? 0 : Math.min(50, Math.max(-50, draft.bright + (/dark|dim/.test(w) ? -12 : 12))); done.push(draft.bright ? `brightness: ${draft.bright > 0 ? 'brighter' : 'darker'} (${draft.bright})` : 'brightness: normal'); }
+      if (has('trim')) { if (/^(no|none|remove|off)/.test(plain(p.trim))) { draft.trim = ''; done.push('trim: taken off'); } else pick(trims.slice(1), p.trim, 'trim', t => { draft.trim = t.id; }); }
+      if (has('music')) {
+        if (/^(no|none|remove|off|stop)/.test(plain(p.music))) { $('remove-sound').click(); done.push('music: taken off'); }
+        else { const tune = findBy(music, p.music, 'name', 'file'); if (tune) { try { await useMusic(tune); done.push(`music: ${tune.name}`); } catch { no.push('the music could not open'); } } else no.push(`no music called "${p.music}" (choices: ${music.map(m => m.name).join(', ')})`); }
+      }
+      if (has('mama_picture')) { draft.mama = !/^(no|off|remove|false|take)/.test(plain(p.mama_picture)); done.push(draft.mama ? "Mama's picture: on the card" : "Mama's picture: taken off"); }
+      if (!done.length && !no.length) return {ok: false, result: 'Nothing was asked for. Say what to change.'};
+      render(); save();
+      $('card-stage').scrollIntoView({block: 'nearest', behavior: 'smooth'});
+      if (done.length) say('card-status', `Mama changed your card. ${done.join('. ')}.`);
+      return {ok: done.length > 0, result: `${done.length ? `Changed: ${done.join('; ')}.` : 'Nothing changed.'}${no.length ? ` Could not do: ${no.join('; ')}.` : ''}`};
+    },
+    // Saves the card and brings up the page with Save to My Device and Send. The last tap belongs to the person: phones and computers require it.
+    async finishCard() {
+      closeDrawer();
+      if (phoneSave.open) return {ok: true, result: 'The saved page is already on the screen. They tap Save to My Device or Send.'};
+      if ($('send-card').disabled) return {ok: true, result: 'The card is still being made. The saved page comes up by itself.'};
+      showStep(4);
+      const moving = !!(draft.sound || mamaReady());
+      if (moving && navigator.userActivation && !navigator.userActivation.hasBeenActive && window.parent === window) return {ok: false, result: 'Ask them to tap Send My Card. The card has music, so it needs their tap to start.'};
+      finishCard($('send-card'));
+      return {ok: true, result: moving ? 'The card has sound, so it is being made into a video card. It takes about as long as the music plays. They keep the page open. Then a page comes up that says the card is saved, and they tap Send to pick who gets it, or Save to My Device.' : 'The card is being saved. In a moment a page comes up that says so, and they tap Send to pick who gets it, or Save to My Device.'};
+    },
     goToStep(name) {
       closeDrawer(); // so the card is in view
       const n = stepNames.findIndex(s => plain(s) === plain(name)) + 1;
@@ -1178,7 +1293,7 @@
       const help = {
         Picture: 'Here they can pick a background color, choose one of Mama\'s pictures, or upload their own photo.',
         Words: 'Here they can type a title and message, or tap one of Mama\'s Sayings.',
-        Sound: 'Here they can add their own music or record their own voice, or have Mama read the card.',
+        Sound: 'Here they can pick Inspirational Music, add their own music or record their own voice, or have Mama read the card.',
         Send: 'Here they tap Send My Card. The card is saved in My Cards, then a page comes up with two choices: Save to My Device, or Send.'
       };
       return {ok: true, result: `The ${stepNames[n - 1]} step is open. ${help[stepNames[n - 1]]}`};
@@ -1187,7 +1302,7 @@
   const HANDS_OFF = 'The visitor is working on the card with their own hands right now, so nothing was changed. Do not try again yet. Let them work, and stay quiet until they talk to you.';
   const HELD = 'The visitor tapped "Let me do it," so nothing was changed. They want to work on the card themselves. If they ask you to make a change, tell them to tap "Mama, help me" under the card first.';
   window.MamaCard = {options: mamaCard.options};
-  ['openSection', 'setStyle', 'setPicture', 'setMessage', 'goToStep'].forEach(name => {
+  ['openSection', 'setStyle', 'setPicture', 'setMessage', 'editCard', 'finishCard', 'goToStep'].forEach(name => {
     window.MamaCard[name] = async (...given) => {
       if (personHasIt()) return {ok: false, result: holding ? HELD : HANDS_OFF};
       mamaBusy++;

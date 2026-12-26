@@ -114,7 +114,7 @@
     agree.focus();
   }
 
-  // Mama's six card tools (set up on the ElevenLabs agent as "client" tools).
+  // Mama's eight card tools (set up on the ElevenLabs agent as "client" tools).
   // Each one hands the work to the card designer (window.MamaCard in designer.js) and tells Mama what happened.
   // From any other page, the card page opens right on top, so the talk with Mama never stops or starts over.
   var NOT_OPEN = 'The card page did not open. Say so, and ask them to tap "Create a Card."';
@@ -170,7 +170,7 @@
     if (window.MAMA_READY_CARDS) return Promise.resolve(window.MAMA_READY_CARDS);
     return new Promise(function (resolve) {
       var script = document.createElement('script');
-      script.src = 'ready-cards.js?v=1';
+      script.src = 'ready-cards.js?v=music1';
       script.onload = function () { resolve(window.MAMA_READY_CARDS || []); };
       script.onerror = function () { resolve([]); };
       document.head.appendChild(script);
@@ -183,7 +183,8 @@
       note: 'The card page is not open on their screen. When they ask you to make or show something, your other card tools open it for you. Ask for this list again after it opens to get the picture and background names.',
       readyMadeCards: cards.map(function (c) { return { name: c.name, group: c.group, words: c.words }; }),
       inspiration: ['Encouragement', 'Proud of You', 'New Beginnings', 'Just Because', 'Thinking of You', "You're Not Alone", 'Gratitude', 'Family', 'Friendship', 'Good News'],
-      sections: ['Ready-Made Cards', 'Inspiration', 'Occasions', "Mama's Sayings", 'Card Pictures', 'My Cards']
+      inspirationalMusic: (window.MAMA_MUSIC || []).map(function (m) { return { name: m.name, feel: m.feel }; }),
+      sections: ['Ready-Made Cards', 'Inspirational Music', 'Inspiration', 'Occasions', "Mama's Sayings", 'Card Pictures', 'My Cards']
     });
   }
   var cardTools = {
@@ -191,6 +192,8 @@
     open_card_section: withCard(function (card, p) { return card.openSection(p.section, p.card); }),
     select_card_style: withCard(function (card, p) { return card.setStyle(p.style); }),
     select_card_picture: withCard(function (card, p) { return card.setPicture(p.picture); }),
+    edit_card: withCard(function (card, p) { return card.editCard(p); }),
+    finish_card: withCard(function (card) { return card.finishCard(); }),
     write_card_message: withCard(function (card, p) { return card.setMessage(p.message, p.title); }),
     guide_card_step: withCard(function (card, p) { return card.goToStep(p.step); })
   };

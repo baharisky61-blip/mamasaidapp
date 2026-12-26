@@ -9,7 +9,7 @@ window.MAMA_AGENT_ID = 'agent_1201m74jecrnfxcre6anfb5abbye';
     document.documentElement.classList.add('voice-on');
     // Tap Mama's face to talk (mama-talk.js). The old ElevenLabs corner box is no longer used.
     var script = document.createElement('script');
-    script.src = 'mama-talk.js?v=7';
+    script.src = 'mama-talk.js?v=music1';
     script.defer = true;
     document.head.appendChild(script);
   } else {
