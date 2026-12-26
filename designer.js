@@ -632,7 +632,7 @@
         }
         const r = await fetch(`${src}.${moving ? 'mp4' : 'jpg'}`); if (!r.ok) throw Error('card');
         const blob = new Blob([await r.arrayBuffer()], {type: moving ? 'video/mp4' : 'image/jpeg'});
-        status.textContent = ''; closeDrawer(); await showPhoneSave(blob, moving, [], false, `${c.name.replace(/[^A-Za-z0-9]+/g, '-')}-Card`);
+        status.textContent = ''; closeDrawer(); await showPhoneSave(blob, moving, [], false, `${c.name.replace(/[^A-Za-z0-9]+/g, '-')}-Card`, `${src}.jpg`);
       } catch { status.textContent = 'This card could not open just now. Please try again.'; }
       finally { buttons.forEach(b => { b.disabled = false; }); }
     };
@@ -838,9 +838,10 @@
   const phoneSave = $('phone-save');
   const isApple = () => /iPhone|iPad|iPod|Macintosh/i.test(navigator.userAgent);
   const EMAIL = {subject: 'I made this card for you', body: 'I made this card for you with Mama Said.\n\nThe card is attached.'};
-  let mainFile = null, sideFiles = [], phoneURL = null, taken = null;
+  let readyStill = '', mainFile = null, sideFiles = [], phoneURL = null, taken = null;
   const takeFiles = () => { taken = mainFile; downloadBlob(mainFile, mainFile.name); sideFiles.forEach(f => downloadBlob(f, f.name)); };
-  async function showPhoneSave(blob, video = false, extras = null, videoFailed = false, readyName = '') {
+  async function showPhoneSave(blob, video = false, extras = null, videoFailed = false, readyName = '', still = '') {
+    readyStill = still ? new URL(still, location.href).href : '';
     const kept = readyName ? {saved: false, note: ''} : await (keeping || keepCard()); keeping = null;
     const ext = video ? (blob.type.includes('mp4') ? 'mp4' : 'webm') : (blob.type === 'image/jpeg' ? 'jpg' : 'png');
     mainFile = new File([blob], `${readyName || fileName(video ? '-video' : '')}.${ext}`, {type: blob.type || (video ? 'video/mp4' : 'image/png')});
@@ -907,6 +908,32 @@
   });
   const closeSaved = () => { $('phone-save-video').pause(); phoneSave.close(); };
   $('phone-save-done').addEventListener('click', closeSaved);
+
+  /* Print: only the card, by itself, on one sheet. A moving card prints as its picture. */
+  async function printCard(source) {
+    // When this page is showing on top of another one, phones print the page underneath, so the card is put there.
+    let win = window; try { if (window.top.document) win = window.top; } catch {}
+    if (typeof win.print !== 'function') throw Error('print');
+    const doc = win.document; doc.getElementById('mama-print')?.remove(); doc.getElementById('mama-print-style')?.remove();
+    const url = typeof source === 'string' ? source : URL.createObjectURL(source);
+    const style = doc.createElement('style'); style.id = 'mama-print-style';
+    style.textContent = '#mama-print{display:none}@media print{@page{margin:12mm}html,body{background:#fff!important;margin:0!important;padding:0!important;height:auto!important;min-height:0!important;overflow:visible!important}body>*:not(#mama-print){display:none!important}#mama-print{display:block!important;text-align:center}#mama-print img{max-width:100%;max-height:90vh;width:auto;height:auto;break-inside:avoid}}';
+    const box = doc.createElement('div'); box.id = 'mama-print';
+    const img = doc.createElement('img'); img.alt = 'Your card'; img.src = url; box.append(img);
+    doc.head.append(style); doc.body.append(box);
+    await img.decode();
+    win.setTimeout(() => { if (box.isConnected) { box.remove(); style.remove(); } if (typeof source !== 'string') URL.revokeObjectURL(url); }, 120000);
+    win.print();
+  }
+  document.querySelectorAll('[data-print-card]').forEach(b => b.addEventListener('click', async () => {
+    const onSaved = phoneSave.contains(b), tell = t => onSaved ? help(t) : say('card-status', t);
+    b.disabled = true; $('phone-save-video').pause(); tell('Getting your card ready to print…');
+    try {
+      await printCard(onSaved && readyStill ? readyStill : onSaved && $('phone-save-video').hidden ? mainFile : await cardPicture());
+      tell('');
+    } catch { tell('This phone would not open the print page. Save the card to your device, then print it from your photos.'); }
+    finally { b.disabled = false; }
+  }));
   $('download-card').addEventListener('click', async () => {
     const button = $('download-card'); button.disabled = true; say('card-status', 'Getting your card ready…');
     try {
@@ -947,10 +974,20 @@
   });
 
   /* ---------- Start over, text size, start up ---------- */
-  $('start-over').addEventListener('click', () => {
-    if (!confirm('Start over? This clears your words, picture, and sound. Saved cards in My Cards stay.')) return;
+  function clearCard(question) {
+    if (!confirm(question)) return;
+    if (player && !player.paused) player.pause();
+    if (phoneSave.open) closeSaved();
+    setZoom(false);
     draft = fresh(); populate(); usePicture(0, true); showStep(1);
-  });
+    say('card-status', 'Your card is clear. Start with a picture.');
+    $('card-stage').scrollIntoView({block: 'center', behavior: 'smooth'});
+  }
+  const CLEARS = 'This takes off your words, picture, and sound. Saved cards in My Cards stay.';
+  document.querySelectorAll('[data-clear-card]').forEach(b => b.addEventListener('click', () => clearCard(`Clear this card? ${CLEARS}`)));
+  $('start-over').addEventListener('click', () => clearCard(`Start another card? ${CLEARS}`));
+  // After a ready-made card, go back to those cards and leave the card they were making alone.
+  $('start-another').addEventListener('click', () => { if (readyStill) { closeSaved(); openDrawer('ready-made'); } else clearCard(`Start another card? ${CLEARS}`); });
   const sizeKey = 'mama-said-interface-text-size';
   const applySize = v => { const s = ['normal','large','extra-large'].includes(v) ? v : 'normal'; document.documentElement.dataset.textSize = s; $('interface-text-size').value = s; requestAnimationFrame(fitWords); };
   try { applySize(localStorage.getItem(sizeKey)); } catch { applySize('normal'); }

@@ -6,11 +6,11 @@
 <meta name="description" content="Design a Mama Said card that speaks from the heart.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Dancing+Script:wght@500;600&family=Playfair+Display:ital,wght@0,500;1,500&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="studio-palette.css"><link rel="stylesheet" href="designer.css?v=music1">
-<script src="voice-config.js?v=music1"></script>
+<link rel="stylesheet" href="studio-palette.css"><link rel="stylesheet" href="designer.css?v=clear1">
+<script src="voice-config.js?v=clear1"></script>
 <script src="account.js"></script>
-<script src="ready-cards.js?v=music1"></script>
-<script src="designer.js?v=music1" defer></script>
+<script src="ready-cards.js?v=clear1"></script>
+<script src="designer.js?v=clear1" defer></script>
 </head>
 <body>
 <a class="skip-link" href="#card-title">Skip to card design</a>
@@ -188,6 +188,7 @@
       <h3 id="step4-title" class="step-title">Step 4: Save and send</h3>
       <button type="button" class="primary send-card" id="send-card">📤 Send My Card</button>
       <p class="send-hint" id="send-hint">Sends your card as a picture.</p>
+      <button type="button" class="outline wide" data-print-card>🖨️ Print My Card</button>
       <button type="button" class="outline wide" id="save-to-my-cards">💛 Save to My Cards</button>
       <p class="status" id="save-card-status" role="status" aria-live="polite"></p>
       <div class="card-links">
@@ -200,7 +201,7 @@
         </details>
       </div>
       <div class="panel-footer">
-        <button type="button" class="outline restart" id="start-over">Start a New Card</button>
+        <button type="button" class="outline restart" id="start-over">Start Another Card</button>
         <p class="lock-note"><span aria-hidden="true">🔒</span> The card you're working on stays in this browser until you clear your data.</p>
       </div>
     </div>
@@ -253,6 +254,7 @@
       <button type="button" class="tool" id="zoom-card"><span class="round"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4M11 8v6M8 11h6"/></svg></span>Zoom</button>
       <button type="button" class="tool" id="fit-card"><span class="round"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><rect x="8" y="8" width="8" height="8" rx="1"/></svg></span>Fit</button>
       <button type="button" class="tool voice-only" id="hear-mama"><span class="round"><svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg></span><span id="hear-mama-label">Hear Mama</span></button>
+      <button type="button" class="tool" data-clear-card><span class="round"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg></span>Clear Card</button>
       <button type="button" class="round arrow" id="next-picture" aria-label="Next picture"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/><path d="M16 12H4"/></svg></button>
     </div>
     <p id="card-status" class="status center" role="status" aria-live="polite"></p>
@@ -274,6 +276,7 @@
         <blockquote id="suggestion-words"></blockquote>
         <button type="button" class="primary wide" id="add-suggestion">Add to my card</button>
       </div>
+      <button type="button" class="outline wide clear-card" data-clear-card>Clear Card</button>
     </section>
   </aside>
 </main>
@@ -296,6 +299,8 @@
   <div class="two-choices">
     <button type="button" class="primary" id="save-device">Save to My Device</button>
     <button type="button" class="primary" id="send-out">Send</button>
+    <button type="button" class="outline" data-print-card>🖨️ Print</button>
+    <button type="button" class="outline" id="start-another">Start Another Card</button>
   </div>
   <p id="phone-save-help" role="status" aria-live="polite"></p>
 </dialog>

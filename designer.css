@@ -417,3 +417,5 @@ body[data-step]:not([data-step="2"]) .side{display:none}
 .tune button{margin:0;padding:10px 14px;min-height:44px;width:auto;font-size:15px}
 @media (max-width:420px){.trim-row{grid-template-columns:repeat(3,1fr)}}
 .card:has(.card-trim:not([hidden])) .card-signature.card-signature{right:5.4cqi;bottom:5.2cqi}
+.clear-card{margin-top:14px}.card-tools .tool{min-width:52px}
+@media (max-width:480px){.two-choices{grid-template-columns:1fr 1fr}.two-choices .primary{grid-column:1/-1}.two-choices .outline{min-height:52px;font-size:var(--fs-small)}}
