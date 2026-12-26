@@ -6,11 +6,11 @@
 <meta name="description" content="Design a Mama Said card that speaks from the heart.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Dancing+Script:wght@500;600&family=Playfair+Display:ital,wght@0,500;1,500&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="studio-palette.css"><link rel="stylesheet" href="designer.css?v=ready1">
-<script src="voice-config.js?v=6"></script>
+<link rel="stylesheet" href="studio-palette.css"><link rel="stylesheet" href="designer.css?v=hands1">
+<script src="voice-config.js?v=7"></script>
 <script src="account.js"></script>
 <script src="ready-cards.js?v=1"></script>
-<script src="designer.js?v=ready3" defer></script>
+<script src="designer.js?v=hands1" defer></script>
 </head>
 <body>
 <a class="skip-link" href="#card-title">Skip to card design</a>
@@ -218,6 +218,23 @@
         <button type="button" class="card-sound-chip" id="card-sound-chip" hidden aria-label="Play the card's sound">▶ Play sound</button>
       </article>
     </div>
+    <div class="hand-tools" role="group" aria-label="Change the card by hand">
+      <button type="button" class="hand take-over" id="take-over" aria-pressed="false" hidden>✋ Let me do it</button>
+      <span id="picture-quick" class="picture-quick" hidden>
+        <button type="button" class="hand" id="pic-smaller" aria-label="Make the picture smaller">− Smaller</button>
+        <button type="button" class="hand" id="pic-center-quick" aria-label="Center the picture">Center</button>
+        <button type="button" class="hand" id="pic-bigger" aria-label="Make the picture bigger">+ Bigger</button>
+      </span>
+      <button type="button" class="hand" id="write-open" aria-expanded="false" aria-controls="write-box">✏️ Write on it</button>
+      <p class="hand-tip">Drag the picture or the words to move them. Tap the words to change them.</p>
+    </div>
+    <div class="write-box" id="write-box" hidden>
+      <label for="write-title">Title</label>
+      <input id="write-title" type="text" maxlength="80" autocomplete="off">
+      <label for="write-message">Message</label>
+      <textarea id="write-message" maxlength="500" rows="3"></textarea>
+      <button type="button" class="primary wide" id="write-done">Done</button>
+    </div>
     <div class="card-tools">
       <button type="button" class="round arrow" id="previous-picture" aria-label="Previous picture"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/><path d="M8 12h12"/></svg></button>
       <button type="button" class="tool" id="zoom-card"><span class="round"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4M11 8v6M8 11h6"/></svg></span>Zoom</button>
@@ -256,16 +273,18 @@
   <div id="drawer-body" class="drawer-body"></div>
 </dialog>
 
-<!-- Phone save screen -->
-<dialog id="phone-save" class="phone-save" aria-labelledby="phone-save-title">
-  <h2 id="phone-save-title">Save your card</h2>
-  <button type="button" class="primary wide" id="phone-share">Save or Send My Card</button>
-  <p id="phone-save-help"></p>
-  <a id="phone-save-download" class="outline wide" hidden>Download it instead</a>
+<!-- After a card is saved: two choices, nothing else -->
+<dialog id="phone-save" class="phone-save" aria-labelledby="phone-save-title" aria-describedby="phone-save-lead">
+  <button type="button" class="close-x" id="phone-save-done" aria-label="Close">✕</button>
+  <h2 id="phone-save-title" tabindex="-1" autofocus>Your card has been saved.</h2>
+  <p id="phone-save-lead">Please save it to your device, or send it.</p>
   <img id="phone-save-image" alt="Your finished Mama Said card">
   <video id="phone-save-video" controls playsinline hidden></video>
-  <button type="button" class="outline wide" id="phone-keep">💛 Save to My Cards</button>
-  <button type="button" class="outline wide" id="phone-save-done">Done</button>
+  <div class="two-choices">
+    <button type="button" class="primary" id="save-device">Save to My Device</button>
+    <button type="button" class="primary" id="send-out">Send</button>
+  </div>
+  <p id="phone-save-help" role="status" aria-live="polite"></p>
 </dialog>
 </body>
 </html>

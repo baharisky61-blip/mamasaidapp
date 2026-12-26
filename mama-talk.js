@@ -71,6 +71,8 @@
       if (label) label.textContent = state === 'idle' ? 'Talk with Mama' : (state === 'connecting' ? 'Mama is coming…' : 'Tap to say goodbye');
     });
     statusEls.forEach(function (el) { el.textContent = words; });
+    // The card page shows "Let me do it" while Mama is on the line.
+    try { window.dispatchEvent(new CustomEvent('mama-state', { detail: state })); } catch (e) {}
   }
 
   function hasConsent() {
@@ -151,6 +153,7 @@
     document.documentElement.style.overflow = '';
     document.title = pageTitle;
   }
+  var lastBusy = 0, hushed = false;
   function tellMama(words) { try { if (conversation) conversation.sendContextualUpdate(words); } catch (e) {} }
   function withCard(work) {
     return async function (params) {
@@ -237,7 +240,7 @@
         onModeChange: function (change) {
           if (!conversation) return;
           if (change.mode === 'speaking') setState('speaking', WORDS.speaking);
-          else setState('listening', WORDS.listening);
+          else { setState('listening', WORDS.listening); if (hushed) { hushed = false; try { conversation.setVolume({ volume: 1 }); } catch (e) {} } }
         }
       };
       // The test site talks to the test version of Mama, so changes can be tried before they go live.
@@ -260,6 +263,11 @@
   var startPath = location.pathname;
   window.MamaTalk = {
     tap: onTap,
+    tell: tellMama,
+    // Someone is using their hands on the card, so Mama waits instead of filling the quiet.
+    busy: function () { var now = Date.now(); if (!conversation || now - lastBusy < 1500) return; lastBusy = now; try { conversation.sendUserActivity(); } catch (e) {} },
+    // Stops what Mama is saying right now. Her sound comes back for her next words.
+    hush: function () { if (!conversation || lastState !== 'speaking') return; try { conversation.setVolume({ volume: 0 }); hushed = true; } catch (e) {} },
     follow: function (tell) { followers = [tell]; tell(lastState, lastWords); },
     // "Home" from the card page: if home is the page underneath, just close the card page and keep talking.
     goBackTo: function (path) {

@@ -370,3 +370,24 @@ body[data-step]:not([data-step="2"]) .side{display:none}
 .ready-video{display:block;width:100%;max-width:300px;aspect-ratio:2/3;margin:10px auto 14px;border-radius:10px;background:#000}
 .ready-actions{display:grid;gap:10px}
 #phone-keep[hidden]{display:none}
+
+/* Moving, writing, and taking over from Mama */
+.card.has-picture{touch-action:none;cursor:grab}
+.card.moving-picture{cursor:grabbing}
+.hand-tools{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:12px}
+.picture-quick{display:flex;gap:8px}.picture-quick[hidden]{display:none}
+.hand{min-height:48px;padding:8px 16px;border-radius:999px;border:2px solid #e3caa0;background:#fffcf5;color:var(--deep-ocean);font:700 var(--fs-small)/1.2 var(--body);cursor:pointer;white-space:nowrap}
+.hand:hover{background:#fff3da}
+.take-over{flex:0 1 100%;max-width:340px;background:#0B4057;color:#fffcf5;border-color:#fffcf5;font-size:var(--fs-body)}
+.take-over:hover{background:#14566f}.take-over[aria-pressed=true]{background:#93601F}
+.hand[hidden]{display:none}
+.hand-tip{flex:1 1 100%;margin:0;text-align:center;color:#fffcf5;font-size:var(--fs-small);text-shadow:0 1px 6px #072f43,0 0 2px #072f43}
+.write-box{margin:12px auto 0;padding:14px 16px;width:100%;max-width:560px;border-radius:16px;background:var(--pearl);box-shadow:0 8px 24px #072f4333}
+.write-box[hidden]{display:none}
+.write-box label{display:block;margin:0 0 4px;font-weight:700}
+.write-box input,.write-box textarea{width:100%;margin-bottom:10px;font-size:max(16px,var(--fs-body))}
+.phone-save h2{padding:0 44px;outline:0}
+.phone-save .close-x{position:absolute;top:10px;right:10px;width:44px;height:44px;border:0;border-radius:50%;background:transparent;color:var(--deep-ocean);font-size:20px;cursor:pointer}
+.two-choices{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:6px 0 10px}
+.two-choices button{min-height:60px;margin:0;font-size:var(--fs-body)}
+@media (max-width:480px){.two-choices{grid-template-columns:1fr}.phone-save img,.phone-save video{max-height:40vh}.hand{padding:8px 13px}}
