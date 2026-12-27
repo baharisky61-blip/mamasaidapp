@@ -170,7 +170,7 @@
     if (window.MAMA_READY_CARDS) return Promise.resolve(window.MAMA_READY_CARDS);
     return new Promise(function (resolve) {
       var script = document.createElement('script');
-      script.src = 'ready-cards.js?v=clear1';
+      script.src = 'ready-cards.js?v=cards11';
       script.onload = function () { resolve(window.MAMA_READY_CARDS || []); };
       script.onerror = function () { resolve([]); };
       document.head.appendChild(script);
