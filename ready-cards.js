@@ -10,7 +10,9 @@ window.MAMA_READY_CARDS = [
   {group: 'Inspirational Cards', file: 'spiritual-family', name: 'A Spiritual Family', words: 'You were never meant to be alone. There is a place here for you. Inspired by Psalm 68:6.'},
   {group: 'Inspirational Cards', file: 'he-holds-our-hand', name: 'He Holds Our Hand', words: 'When the path gets rocky, you still have a hand to hold. Inspired by Isaiah 41:13.'},
   {group: 'Inspirational Cards', file: 'he-carries-us', name: 'He Carries Us Close', words: 'Rest now. You are being carried. Inspired by Isaiah 40:11.'},
-  {group: 'Inspirational Cards', file: 'run-the-race', name: 'Run the Race', words: 'Keep going. I\u2019m running right beside you. Inspired by Hebrews 12:1, 2.'}
+  {group: 'Inspirational Cards', file: 'run-the-race', name: 'Run the Race', words: 'Keep going. I\u2019m running right beside you. Inspired by Hebrews 12:1, 2.'},
+  {group: 'Inspirational Cards', file: 'held-close', name: 'Held Close', words: 'You don\u2019t have to be strong right now. Let yourself be held. Inspired by Psalm 34:18.'},
+  {group: 'Inspirational Cards', file: 'helping-hand', name: 'Helping Hand', words: 'Even when you fall, there is a hand that lifts you up. Inspired by Psalm 37:24.'}
 ];
 // Inspirational Music: 15 second pieces anyone can put on a card they make. They all come from Nelcea's song "A Sixth Note."
 // To add one: put NAME.mp3 in assets/music, then add a line here.
