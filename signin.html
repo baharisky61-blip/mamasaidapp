@@ -62,7 +62,7 @@
     const W = {
       owner: ['Owner', "This is your place, so you're always let in."],
       trialing: ['Free week', u.until ? (u.ending ? `Your free week ends ${day(u.until)}. You won't be charged.` : `Your free week runs until ${day(u.until)}. Then your membership begins.`) : ''],
-      active: ['Member', u.until ? (u.ending ? `Your membership ends ${day(u.until)}.` : `Your next payment is ${day(u.until)}.`) : ''],
+      active: u.gift && !u.ending ? ['Free forever', "Your gift from Nelcea is free forever. You'll never get a bill."] : ['Member', u.until ? (u.ending ? `Your membership ends ${day(u.until)}.` : `Your next payment is ${day(u.until)}.`) : ''],
       past_due: ['Member', "Your last payment didn't go through. Check your email for a note from Stripe."],
       ended: ['Your membership has ended', 'Your saved cards are still here. Join again to save new ones and hear Mama.'],
       none: ['No membership yet', 'Start your free week with this same email address, then come back and tap "Check Again."']
